@@ -29,7 +29,7 @@ import pt.aguiarvieira.xmuks.core.data.rooms.RoomSummary
 
 /**
  * A room's long-press menu in the room list: a read-only preview, its tags and mute as switches,
- * then mark read and a shortcut.
+ * then mark read (or unread, when nothing is) and a shortcut.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,9 +66,15 @@ internal fun RoomMenuSheet(
             Toggle(R.drawable.ic_notifications_off, R.string.room_menu_mute, state.muted) {
                 viewModel.setMuted(room.roomId, it)
             }
+            // As gomuks web: a room with nothing unread offers the opposite.
             if (room.unread.any) {
                 Action(R.drawable.ic_done_all, R.string.room_menu_mark_read) {
                     viewModel.markRead(room.roomId)
+                    onDismiss()
+                }
+            } else {
+                Action(R.drawable.ic_mark_unread, R.string.room_menu_mark_unread) {
+                    viewModel.markUnread(room.roomId)
                     onDismiss()
                 }
             }

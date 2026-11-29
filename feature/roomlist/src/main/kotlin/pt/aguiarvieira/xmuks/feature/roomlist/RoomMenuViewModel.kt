@@ -36,6 +36,8 @@ class RoomMenuViewModel
 
         fun markRead(roomId: String) = viewModelScope.launch { actions.markRead(roomId) }
 
+        fun markUnread(roomId: String) = viewModelScope.launch { actions.markUnread(roomId) }
+
         /** Asks the launcher; [onRefused] when it can't take shortcuts. */
         fun pinShortcut(
             room: RoomSummary,

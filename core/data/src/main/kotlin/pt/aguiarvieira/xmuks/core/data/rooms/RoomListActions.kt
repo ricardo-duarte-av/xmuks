@@ -81,6 +81,20 @@ class RoomListActions(
         return exec.exec("mark_read", params, ExecMode.Write).toResult().map {}
     }
 
+    /**
+     * Flags the room unread (`m.marked_unread`, as gomuks web's Mark unread); gomuks' mark_read
+     * takes the flag off again.
+     */
+    suspend fun markUnread(roomId: String): Result<Unit> {
+        val params =
+            buildJsonObject {
+                put("room_id", JsonPrimitive(roomId))
+                put("type", JsonPrimitive(MARKED_UNREAD))
+                put("content", buildJsonObject { put("unread", JsonPrimitive(true)) })
+            }
+        return exec.exec("set_account_data", params, ExecMode.Write).toResult().map {}
+    }
+
     suspend fun pinShortcut(room: RoomSummary): Boolean = shortcuts.pin(room)
 
     /**
@@ -137,6 +151,7 @@ class RoomListActions(
         const val TAGS = "m.tag"
         const val FAVOURITE = "m.favourite"
         const val LOW_PRIORITY = "m.lowpriority"
+        const val MARKED_UNREAD = "m.marked_unread"
         val MUTED = setOf(RoomNotifications.MentionsAndKeywords, RoomNotifications.Off)
     }
 }

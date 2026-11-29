@@ -82,6 +82,7 @@
     <string name="room_menu_low_priority">Low priority</string>
     <string name="room_menu_mute">Mute</string>
     <string name="room_menu_mark_read">Mark read</string>
+    <string name="room_menu_mark_unread">Mark unread</string>
     <string name="room_menu_add_shortcut">Add shortcut to home screen</string>
     <string name="room_menu_shortcut_unsupported">Your launcher doesn’t take shortcuts</string>
     <string name="invites">Invites</string>
