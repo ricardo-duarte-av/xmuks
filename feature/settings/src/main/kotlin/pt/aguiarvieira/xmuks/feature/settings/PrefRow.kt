@@ -94,6 +94,8 @@ internal fun PrefRow(
                 }
             }
         },
+        // The switch (or value) sits in the middle of the whole block, title and explanation together.
+        verticalAlignment = Alignment.CenterVertically,
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.tappable(toggle ?: { editing = true }),
     ) { Text(stringResource(entry.title)) }
