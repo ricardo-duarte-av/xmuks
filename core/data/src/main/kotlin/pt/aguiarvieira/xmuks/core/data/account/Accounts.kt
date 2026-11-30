@@ -35,6 +35,8 @@ data class AccountSummary(
     val server: String = login,
     /** Unread across its rooms (as its Chats tab counts them). */
     val unread: Unread,
+    /** The name the user gave it, for its notifications to say whose they are; null when none. */
+    val name: String? = null,
 )
 
 /** Sets an account's graph going when it's built (its stream, shortcuts, notifications…). */
@@ -113,7 +115,7 @@ class Accounts(
 
     private fun summary(graph: AccountGraph): Flow<AccountSummary> {
         val rooms = graph.roomListRepository
-        return combine(rooms.ownProfile(), rooms.tabBadges()) { profile, badges ->
+        return combine(rooms.ownProfile(), rooms.tabBadges(), graph.store.name) { profile, badges, name ->
             val credentials = graph.store.credentials()
             val login = credentials?.let { "${it.username} · ${it.serverUrl.host}" }.orEmpty()
             val server =
@@ -121,7 +123,7 @@ class Accounts(
                     ?.serverUrl
                     ?.let { url -> url.host + url.encodedPath.trimEnd('/') }
                     .orEmpty()
-            AccountSummary(graph.id, profile, login, server = server, unread = badges.chats)
+            AccountSummary(graph.id, profile, login, server = server, unread = badges.chats, name = name)
         }
     }
 

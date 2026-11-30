@@ -59,8 +59,11 @@ class RoomNotifier(
     private val clock: () -> Long = System::currentTimeMillis,
     /** The account it's for, in the system's names for its rooms ([RoomKeys]); null for the first. */
     private val account: String? = null,
-    /** Whether more than one account is signed in: conversations then say whose they are. */
-    private val multiAccount: () -> Boolean = { false },
+    /**
+     * With more than one account signed in, whose a notification is, as it says so
+     * ([ShortcutLabel.owner]: the account's name, else [self], its user ID); null with one.
+     */
+    private val owner: suspend (self: String) -> String? = { null },
 ) {
     private val manager = NotificationManagerCompat.from(context)
     private val shortcuts = ConversationShortcuts(context)
@@ -78,11 +81,8 @@ class RoomNotifier(
         openRoom: String?,
     ): Int {
         // The account's channels, under its name (who it is comes with every message).
-        Channels.ensure(
-            context,
-            account,
-            (payload.messages.firstOrNull()?.self ?: payload.invites.firstOrNull()?.self)?.id,
-        )
+        val self = (payload.messages.firstOrNull()?.self ?: payload.invites.firstOrNull()?.self)?.id
+        Channels.ensure(context, account, self?.let { owner(it) ?: it })
         payload.dismiss.forEach { dismissed(it.roomId) }
         val messages =
             payload.messages
@@ -154,7 +154,7 @@ class RoomNotifier(
         val fresh = messages.filter { it.eventId !in seen }
         if (fresh.isEmpty()) return 0
         // With several accounts signed in, whose it is: in the title and the shortcut's label.
-        val owner = latest.self.id.takeIf { multiAccount() }
+        val owner = owner(latest.self.id)
         val style =
             (existing ?: MessagingStyle(person(latest.self, imageAuth)))
                 .setGroupConversation(!direct)
@@ -234,7 +234,8 @@ class RoomNotifier(
                 .Builder(context, Channels.invitesOf(account))
                 .setSmallIcon(R.drawable.ic_notification)
                 .setColor(ContextCompat.getColor(context, R.color.notification_accent))
-                .setContentTitle(invite.inviter.name)
+                // With several accounts signed in, whose invite it is.
+                .setContentTitle(ShortcutLabel.of(invite.inviter.name, owner(invite.self.id)))
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setLargeIcon(face)
@@ -245,8 +246,6 @@ class RoomNotifier(
                 .setOnlyAlertOnce(true)
                 .addPerson(person(invite.inviter, imageAuth))
                 .apply {
-                    // With several accounts signed in, whose invite it is.
-                    if (multiAccount()) setSubText(invite.self.id)
                     if (intent != null) setContentIntent(openRoom(roomId, intent))
                     actions.addInvite(this, context, roomId, invite.inviter.id, account)
                 }.build()

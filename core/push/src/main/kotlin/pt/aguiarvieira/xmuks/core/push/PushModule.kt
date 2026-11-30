@@ -9,6 +9,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
@@ -24,6 +25,7 @@ import pt.aguiarvieira.xmuks.core.network.ExecMode
 import pt.aguiarvieira.xmuks.core.network.ExecResult
 import pt.aguiarvieira.xmuks.core.notify.Actions
 import pt.aguiarvieira.xmuks.core.notify.RoomNotifier
+import pt.aguiarvieira.xmuks.core.notify.ShortcutLabel
 import pt.aguiarvieira.xmuks.core.protocol.Event
 import pt.aguiarvieira.xmuks.core.protocol.GomuksJson
 import javax.inject.Provider
@@ -52,10 +54,13 @@ object PushModule {
             PinnedShortcuts(context, images, graph.mediaUrls, graph.roomAccount, graph::roomIntent, graph.id) {
                 // Rooms' labels say whose they are while there's more than one account.
                 if (multiAccount(accounts)) {
-                    graph.roomListRepository
-                        .ownProfile()
-                        .first()
-                        ?.userId
+                    ShortcutLabel.owner(
+                        graph.store.name.value,
+                        graph.roomListRepository
+                            .ownProfile()
+                            .first()
+                            ?.userId,
+                    )
                 } else {
                     null
                 }
@@ -89,8 +94,12 @@ object PushModule {
     fun pushStarter(notifiers: RoomNotifiers): AccountStarter =
         AccountStarter { graph ->
             // Home-screen and conversation shortcuts follow their room's name and avatar.
+            // So does whose they are, when the account is named.
             val shortcuts = graph.shortcuts as PinnedShortcuts
-            shortcuts.follow(graph.roomListRepository.chats(), graph.scope)
+            shortcuts.follow(
+                combine(graph.roomListRepository.chats(), graph.store.name) { rooms, _ -> rooms },
+                graph.scope
+            )
             // And the account's own, its profile (the login as the account switcher shows it).
             shortcuts.followAccount(
                 graph.roomListRepository.ownProfile(),
@@ -142,7 +151,7 @@ class RoomNotifiers(
                     }
                 },
                 account = graph.roomAccount,
-                multiAccount = multiAccount,
+                owner = { self -> if (multiAccount()) ShortcutLabel.owner(graph.store.name.value, self) else null },
             )
         }
 }

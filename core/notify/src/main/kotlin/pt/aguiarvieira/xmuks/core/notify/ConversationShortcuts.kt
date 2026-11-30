@@ -12,8 +12,9 @@ import androidx.core.graphics.drawable.IconCompat
 import kotlinx.coroutines.delay
 
 /**
- * A room shortcut's label: its name and, with several accounts signed in, whose it is ([owner],
- * the account's user ID). The shade titles a conversation with its shortcut's label (whatever the
+ * A room shortcut's label: its name and, with several accounts signed in, whose it is ([owner]:
+ * the name the user gave the account, else its user ID), after a dot so it doesn't read as part
+ * of the name. The shade titles a conversation with its shortcut's label (whatever the
  * notification says), and the shortcut is also the one on the home screen and in the share sheet,
  * so it says so everywhere.
  */
@@ -21,10 +22,16 @@ object ShortcutLabel {
     fun of(
         name: String,
         owner: String?,
-    ): String = if (owner == null) name else "$name ($owner)"
+    ): String = name + suffix(owner)
 
     /** What a label made by [of] ends with, for [owner]. */
-    fun suffix(owner: String?): String = if (owner == null) "" else " ($owner)"
+    fun suffix(owner: String?): String = if (owner == null) "" else " · $owner"
+
+    /** Whose a room is, as its labels say: the account's [name] if it has one, else its [userId]. */
+    fun owner(
+        name: String?,
+        userId: String?,
+    ): String? = name?.takeIf(String::isNotBlank) ?: userId
 }
 
 /**

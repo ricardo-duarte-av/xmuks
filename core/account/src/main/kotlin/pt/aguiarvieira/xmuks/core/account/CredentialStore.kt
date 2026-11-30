@@ -34,6 +34,14 @@ class CredentialStore(
     private val _loggedIn = MutableStateFlow(false)
     val loggedIn: StateFlow<Boolean> = _loggedIn.asStateFlow()
 
+    private val _name = MutableStateFlow<String?>(null)
+
+    /**
+     * The name the user gave this account, for telling it from the others where they meet (its
+     * notifications, its rooms' shortcuts); null when none was given.
+     */
+    val name: StateFlow<String?> = _name.asStateFlow()
+
     /** Loads persisted state; call once before the first network request. */
     suspend fun load() {
         val prefs = dataStore.data.first()
@@ -49,6 +57,7 @@ class CredentialStore(
                 null
             }
         state.value = State(credentials, prefs[TOKEN]?.let(::open))
+        _name.value = prefs[NAME]?.takeIf(String::isNotBlank)
         _loggedIn.value = credentials != null
     }
 
@@ -77,8 +86,16 @@ class CredentialStore(
         _loggedIn.value = true
     }
 
+    /** Names the account [name] (blank: no name). */
+    suspend fun saveName(name: String) {
+        val trimmed = name.trim().takeIf(String::isNotEmpty)
+        _name.value = trimmed
+        dataStore.edit { if (trimmed == null) it.remove(NAME) else it[NAME] = trimmed }
+    }
+
     suspend fun clear() {
         state.value = State()
+        _name.value = null
         dataStore.edit { it.clear() }
         _loggedIn.value = false
     }
@@ -94,5 +111,6 @@ class CredentialStore(
         val USERNAME = stringPreferencesKey("username")
         val PASSWORD = stringPreferencesKey("password_sealed")
         val TOKEN = stringPreferencesKey("token_sealed")
+        val NAME = stringPreferencesKey("account_name")
     }
 }

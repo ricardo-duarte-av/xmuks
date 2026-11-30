@@ -47,6 +47,11 @@
     <string name="account_add">Add another account</string>
     <string name="account_add_shortcut">Add this account to the home screen</string>
     <string name="account_logout">Log out</string>
+    <string name="account_name">Notification name</string>
+    <string name="account_name_title">Name this account</string>
+    <string name="account_name_text">With several accounts signed in, notifications and shortcuts say whose they are after a dot: “Alice · Work”. Left empty, they use %1$s.</string>
+    <string name="account_name_hint">Account name</string>
+    <string name="account_name_save">Save</string>
     <string name="account_logout_title">Log out of %1$s?</string>
     <string name="account_logout_text">Its login and everything kept for it on this phone are removed. You\'ll need to sign in again to use it here.</string>
     <string name="app_settings">App Settings</string>

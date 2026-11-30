@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
@@ -28,6 +30,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,6 +48,8 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -141,6 +146,14 @@ class AccountsViewModel
             viewModelScope.launch { session.logout(account.id) }
         }
 
+        /** Names [account] [name] (blank: none), for its notifications and shortcuts to say whose they are. */
+        fun rename(
+            account: AccountSummary,
+            name: String,
+        ) {
+            viewModelScope.launch { accounts.graph(account.id).store.saveName(name) }
+        }
+
         /** Puts [account] on the home screen: tapping it shows the account, on its room list. */
         fun pinAccount(
             account: AccountSummary,
@@ -173,6 +186,7 @@ internal fun AccountSheet(
     onPin: (AccountSummary) -> Unit = {},
     onLogout: (AccountSummary) -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onRename: (AccountSummary, String) -> Unit = { _, _ -> },
 ) {
     // In the dark the scrim hardly darkens the room list, so the sheet stands out by being lighter.
     val colors = MaterialTheme.colorScheme
@@ -207,6 +221,7 @@ internal fun AccountSheet(
                 onOpenSettings()
                 onDismiss()
             },
+            onRename = onRename,
         )
     }
 }
@@ -221,9 +236,11 @@ internal fun AccountSheetContent(
     onPin: (AccountSummary) -> Unit = {},
     onLogout: (AccountSummary) -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onRename: (AccountSummary, String) -> Unit = { _, _ -> },
 ) {
     var loggingOut by remember { mutableStateOf<AccountSummary?>(null) }
-    val actions = AccountActions(onPin = onPin, onLogout = { loggingOut = it })
+    var naming by remember { mutableStateOf<AccountSummary?>(null) }
+    val actions = AccountActions(onPin = onPin, onLogout = { loggingOut = it }, onRename = { naming = it })
     // Under the navigation bar when the sheet is half open: kept clear, so it stops on the divider.
     val navigation = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
     // However many accounts: the sheet opens half way, then fully, then scrolls.
@@ -272,12 +289,59 @@ internal fun AccountSheetContent(
             dismissButton = { TextButton(onClick = { loggingOut = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+    naming?.let { account ->
+        AccountNameDialog(
+            account = account,
+            onSave = { name ->
+                naming = null
+                onRename(account, name)
+            },
+            onDismiss = { naming = null },
+        )
+    }
+}
+
+/** Naming [account]: what its notifications and shortcuts say after a dot, when there are several. */
+@Composable
+private fun AccountNameDialog(
+    account: AccountSummary,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by remember(account.id) { mutableStateOf(account.name.orEmpty()) }
+    val fallback = account.profile?.userId ?: account.login
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.account_name_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(stringResource(R.string.account_name_text, fallback))
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.account_name_hint)) },
+                    placeholder = { Text(fallback, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    singleLine = true,
+                    keyboardOptions =
+                        KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Words,
+                            imeAction = ImeAction.Done
+                        ),
+                    keyboardActions = KeyboardActions(onDone = { onSave(name) }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(name) }) { Text(stringResource(R.string.account_name_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /** What a long press on an account offers. */
 private class AccountActions(
     val onPin: (AccountSummary) -> Unit,
     val onLogout: (AccountSummary) -> Unit,
+    val onRename: (AccountSummary) -> Unit,
 )
 
 /**
@@ -290,7 +354,7 @@ private fun halfSheetHeight(navigation: Dp): Dp {
     return (half - navigation - DRAG_HANDLE - DIVIDER_SPACE).coerceAtLeast(MIN_CURRENT_HEIGHT)
 }
 
-/** [account]'s long-press menu: log it out, or put it on the home screen. */
+/** [account]'s long-press menu: log it out, name it, or put it on the home screen. */
 @Composable
 private fun AccountMenu(
     account: AccountSummary,
@@ -305,6 +369,14 @@ private fun AccountMenu(
             onClick = {
                 onDismiss()
                 actions.onLogout(account)
+            },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.account_name)) },
+            leadingIcon = { Icon(painterResource(R.drawable.ic_edit), null) },
+            onClick = {
+                onDismiss()
+                actions.onRename(account)
             },
         )
         DropdownMenuItem(
