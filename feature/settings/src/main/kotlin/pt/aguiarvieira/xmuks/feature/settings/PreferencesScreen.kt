@@ -178,12 +178,14 @@ internal fun PrefList(
     scope: PrefScope,
     edits: PrefEdits,
     plain: Boolean = false,
+    /** A line of how things stand under a preference's explanation, by its key. */
+    notes: Map<String, String> = emptyMap(),
 ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
         shown.groupBy { it.section }.forEach { (section, entries) ->
             stickyHeader(key = section.name, contentType = "heading") { SectionTitle(section.title) }
             items(entries, key = { it.pref.key }, contentType = { it.pref::class }) { entry ->
-                PrefRow(entry, layers, scope, edits, plain)
+                PrefRow(entry, layers, scope, edits, plain, notes[entry.pref.key])
             }
         }
     }

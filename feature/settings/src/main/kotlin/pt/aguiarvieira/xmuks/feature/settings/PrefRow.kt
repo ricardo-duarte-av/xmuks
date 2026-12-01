@@ -56,6 +56,8 @@ internal fun PrefRow(
     edits: PrefEdits,
     /** Settings' one scope: no "where it comes from", no reset (turning it back is the reset). */
     plain: Boolean = false,
+    /** How things stand, under the explanation (Contacts' count, say). */
+    note: String? = null,
 ) {
     val pref = entry.pref
     val setHere = !plain && layers.lookup(pref, scope) != null
@@ -78,7 +80,7 @@ internal fun PrefRow(
         (pref as? Pref.Bool)?.let { bool -> { setBool(bool, !layers.get(bool)) } }
     ListItem(
         supportingContent = {
-            if (plain) Text(stringResource(entry.description)) else Details(entry, layers, scope, setHere)
+            Supporting(entry, layers, scope, setHere, plain, note)
         },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -111,6 +113,24 @@ internal fun PrefRow(
         }
         (pref as? Pref.Choice)?.let {
             ChoiceDialog(entry.title, it.values, layers.get(it), { v -> edits.setChoice(it, scope, v) }, close)
+        }
+    }
+}
+
+/** What it does (and, unless [plain], where its value comes from), then [note], how things stand. */
+@Composable
+private fun Supporting(
+    entry: PrefEntry,
+    layers: PrefLayers,
+    scope: PrefScope,
+    setHere: Boolean,
+    plain: Boolean,
+    note: String?,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (plain) Text(stringResource(entry.description)) else Details(entry, layers, scope, setHere)
+        if (note != null) {
+            Text(note, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import pt.aguiarvieira.xmuks.core.data.contacts.ContactsStatus
+import pt.aguiarvieira.xmuks.core.data.contacts.ContactsSync
 import pt.aguiarvieira.xmuks.core.data.prefs.Pref
 import pt.aguiarvieira.xmuks.core.data.prefs.PrefLayers
 import pt.aguiarvieira.xmuks.core.data.prefs.PrefScope
@@ -24,6 +26,7 @@ class PreferencesViewModel
     constructor(
         @Assisted val roomId: String?,
         private val store: PreferenceStore,
+        contactsSync: ContactsSync,
     ) : ViewModel() {
         @AssistedFactory
         interface Factory {
@@ -35,6 +38,9 @@ class PreferencesViewModel
                 .layers(
                     roomId
                 ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+        /** How the phone's Contacts stand for the account shown, under its switch. */
+        val contactsStatus: StateFlow<ContactsStatus?> = contactsSync.status
 
         /** Why the last change failed; cleared once shown. */
         private val _error = MutableStateFlow<String?>(null)

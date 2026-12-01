@@ -22,11 +22,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import pt.aguiarvieira.xmuks.core.data.contacts.ContactsStatus
 import pt.aguiarvieira.xmuks.core.data.prefs.PrefLayers
 import pt.aguiarvieira.xmuks.core.data.prefs.PrefScope
+import pt.aguiarvieira.xmuks.core.data.prefs.Prefs
 import pt.aguiarvieira.xmuks.core.designsystem.component.ScreenBody
 import pt.aguiarvieira.xmuks.core.designsystem.component.ScreenCard
 import pt.aguiarvieira.xmuks.core.designsystem.component.ScreenCards
@@ -51,7 +54,9 @@ fun SettingsRoute(
                 clear = viewModel::clear,
             )
         }
-    SettingsScreen(layers ?: PrefLayers.EMPTY, edits, error, viewModel::errorShown, onBack, modifier)
+    val contacts by viewModel.contactsStatus.collectAsStateWithLifecycle()
+    val notes = contacts?.let { mapOf(Prefs.syncContacts.key to contactsNote(it)) }.orEmpty()
+    SettingsScreen(layers ?: PrefLayers.EMPTY, edits, error, viewModel::errorShown, onBack, modifier, notes)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,6 +68,8 @@ fun SettingsScreen(
     onErrorShow: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /** A line of how things stand under a preference's explanation, by its key. */
+    notes: Map<String, String> = emptyMap(),
 ) {
     val snackbar = remember { SnackbarHostState() }
     val failed = error?.let { stringResource(R.string.action_failed, it) }
@@ -98,7 +105,14 @@ fun SettingsScreen(
                 .navigationBarsPadding()
                 .fillMaxSize(),
         ) {
-            PrefList(ENTRIES.filter { it.own }, layers, PrefScope.Device, edits, plain = true)
+            PrefList(ENTRIES.filter { it.own }, layers, PrefScope.Device, edits, plain = true, notes = notes)
         }
     }
+}
+
+/** How many DM partners are in the phone's Contacts, and why some aren't, when a pass failed. */
+@Composable
+private fun contactsNote(status: ContactsStatus): String {
+    val count = pluralStringResource(R.plurals.contacts_status, status.people, status.inContacts, status.people)
+    return status.error?.let { stringResource(R.string.contacts_status_failed, count, it) } ?: count
 }

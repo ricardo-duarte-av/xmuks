@@ -9,8 +9,10 @@ import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds
 import android.provider.ContactsContract.Data
 import android.provider.ContactsContract.RawContacts
+import android.util.Log
 import pt.aguiarvieira.xmuks.core.data.R
 import pt.aguiarvieira.xmuks.core.notify.PeopleUris
+import kotlin.coroutines.cancellation.CancellationException
 
 /** Someone we have a DM with, as a phone contact. */
 data class ContactPerson(
@@ -50,6 +52,7 @@ private data class Existing(
  * contacts), each with Message, Voice call and Video call actions. The phone's Contacts app merges
  * one with a phone contact of the same name, or the user links them by hand.
  */
+@Suppress("TooManyFunctions") // the sync, and the reads and writes of each kind of row it keeps
 class PhoneContacts(
     private val context: Context,
 ) {
@@ -61,7 +64,8 @@ class PhoneContacts(
      * Makes the Contacts rows match [people] exactly (adds, renames, re-photographs, removes). Only
      * what changed is written, and a photo is fetched ([photo], JPEG) only for a new avatar: this
      * runs whenever the DMs change, and rewriting every contact each time costs real battery
-     * (ours, and the Contacts provider's re-processing every photo).
+     * (ours, and the Contacts provider's re-processing every photo). Someone who can't be written
+     * is skipped (and logged); the rest still are.
      */
     suspend fun sync(
         ownUserId: String,
@@ -69,7 +73,7 @@ class PhoneContacts(
         /** The other signed-in accounts' users: their contacts stay. */
         others: Set<String> = emptySet(),
         photo: suspend (url: String) -> ByteArray? = { null },
-    ) {
+    ): Outcome {
         val account = account(ownUserId)
         AccountManager.get(context).addAccountExplicitly(account, null, null)
         neverSynced(account)
@@ -82,40 +86,72 @@ class PhoneContacts(
         val existing = existing(account)
         val labels = messageLabels()
         val wanted = people.associateBy { it.userId }
-        val ops = ArrayList<ContentProviderOperation>()
-        (existing.keys - wanted.keys).forEach { userId ->
-            ops +=
+        val gone =
+            (existing.keys - wanted.keys).map { userId ->
                 ContentProviderOperation
                     .newDelete(
                         syncUri(RawContacts.CONTENT_URI)
                     ).withSelection("${RawContacts._ID} = ?", arrayOf(existing.getValue(userId).rawId.toString()))
                     .build()
-        }
+            }
+        // Deletes refer to nothing else: any chunk will do.
+        gone.chunked(BATCH).forEach { resolver.applyBatch(AUTHORITY, ArrayList(it)) }
+        // Each person is a batch of their own: an insert's rows refer back to its raw contact by
+        // position in the batch, which splitting one long batch broke; and one that fails (a bad
+        // name, a photo too big) costs only that person.
+        var failed = 0
+        var error: Throwable? = null
         for (person in people) {
-            val known = existing[person.userId]
-            if (known == null) {
-                insert(ops, account, person, person.avatarUrl?.let { photo(it) })
-            } else {
-                val avatar = person.avatarUrl
-                // A new avatar replaces the photo; a gone one takes it away; one that can't be
-                // fetched now leaves it be (and is tried again next time).
-                val change =
-                    when {
-                        known.avatarUrl == avatar -> null
-                        avatar == null -> PhotoChange(null)
-                        else -> photo(avatar)?.let { PhotoChange(it) }
-                    }
-                update(
-                    ops,
-                    known,
-                    person,
-                    rewriteActions = labels[known.rawId] != messageLabel(person),
-                    photo = change,
-                )
+            val ops = ArrayList<ContentProviderOperation>()
+            runCatching {
+                val known = existing[person.userId]
+                if (known == null) {
+                    insert(ops, account, person, person.avatarUrl?.let { photo(it) })
+                } else {
+                    val avatar = person.avatarUrl
+                    // A new avatar replaces the photo; a gone one takes it away; one that can't be
+                    // fetched now leaves it be (and is tried again next time).
+                    val change =
+                        when {
+                            known.avatarUrl == avatar -> null
+                            avatar == null -> PhotoChange(null)
+                            else -> photo(avatar)?.let { PhotoChange(it) }
+                        }
+                    update(
+                        ops,
+                        known,
+                        person,
+                        rewriteActions = labels[known.rawId] != messageLabel(person),
+                        photo = change,
+                    )
+                }
+                if (ops.isNotEmpty()) resolver.applyBatch(AUTHORITY, ops)
+            }.onFailure {
+                if (it is CancellationException) throw it
+                failed++
+                if (error == null) error = it
+                Log.w(TAG, "Couldn't write ${person.userId} to Contacts", it)
             }
         }
-        ops.chunked(BATCH).forEach { resolver.applyBatch(AUTHORITY, ArrayList(it)) }
+        return Outcome(failed, error)
     }
+
+    /** How a [sync] went: how many people couldn't be written, and the first reason why. */
+    class Outcome(
+        val failed: Int,
+        val error: Throwable?,
+    )
+
+    /** How many people [ownUserId]'s contacts account holds now. */
+    fun count(ownUserId: String): Int =
+        resolver
+            .query(
+                RawContacts.CONTENT_URI,
+                arrayOf(RawContacts._ID),
+                "${RawContacts.ACCOUNT_TYPE} = ? AND ${RawContacts.ACCOUNT_NAME} = ? AND ${RawContacts.DELETED} = 0",
+                arrayOf(ACCOUNT_TYPE, ownUserId),
+                null,
+            )?.use { it.count } ?: 0
 
     /** Whether [ownUserId]'s contacts account is there (gone: someone removed it, so sync again). */
     fun hasAccount(ownUserId: String): Boolean =
@@ -343,6 +379,7 @@ class PhoneContacts(
         const val ACCOUNT_TYPE = "pt.aguiarvieira.xmuks"
         private const val AUTHORITY = android.provider.ContactsContract.AUTHORITY
         private const val BATCH = 300
+        private const val TAG = "ContactsSync"
         private val ACTION_MIMES =
             listOf(PeopleUris.MIME_MESSAGE, PeopleUris.MIME_VOICE_CALL, PeopleUris.MIME_VIDEO_CALL)
     }
