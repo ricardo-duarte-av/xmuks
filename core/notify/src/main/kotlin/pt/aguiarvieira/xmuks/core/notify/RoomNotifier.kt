@@ -191,7 +191,7 @@ class RoomNotifier(
                         setShortcutId(key(roomId))
                         setLocusId(LocusIdCompat(key(roomId)))
                         // At the newest message notified, so the room opens scrolled to it.
-                        val atNewest = roomIntent?.invoke(roomId, fresh.last().eventId) ?: intent
+                        val atNewest = roomIntent(roomId, fresh.last().eventId)
                         setContentIntent(openRoom(roomId, atNewest))
                     }
                     actions.add(this, context, roomId, latest.eventId, account)
