@@ -134,9 +134,12 @@ class AccountGraph(
     /** [roomId] as the system knows it, for this account (notification, shortcut, channel). */
     fun roomKey(roomId: String): String = RoomKeys.of(roomAccount, roomId)
 
-    /** Opening [roomId] in the app, as this account (its `matrix:roomid/…` link). */
-    fun roomIntent(roomId: String): Intent =
-        Intent(Intent.ACTION_VIEW, Uri.parse(LinkResolver.roomUri(roomId)))
+    /** Opening [roomId] in the app, as this account (its `matrix:roomid/…` link), at [eventId] if given. */
+    fun roomIntent(
+        roomId: String,
+        eventId: String? = null,
+    ): Intent =
+        Intent(Intent.ACTION_VIEW, Uri.parse(LinkResolver.roomUri(roomId, eventId)))
             .setPackage(context.packageName)
             .putExtra(RoomKeys.EXTRA_ACCOUNT, id)
 

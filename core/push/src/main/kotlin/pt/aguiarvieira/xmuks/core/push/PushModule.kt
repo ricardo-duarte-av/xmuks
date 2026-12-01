@@ -51,7 +51,7 @@ object PushModule {
         accounts: Provider<Accounts>,
     ) = RoomShortcutsFactory { graph ->
         graph.scoped(PinnedShortcuts::class) {
-            PinnedShortcuts(context, images, graph.mediaUrls, graph.roomAccount, graph::roomIntent, graph.id) {
+            PinnedShortcuts(context, images, graph.mediaUrls, graph.roomAccount, { graph.roomIntent(it) }, graph.id) {
                 // Rooms' labels say whose they are while there's more than one account.
                 if (multiAccount(accounts)) {
                     ShortcutLabel.owner(

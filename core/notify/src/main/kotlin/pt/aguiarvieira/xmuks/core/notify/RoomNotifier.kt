@@ -43,10 +43,11 @@ class RoomNotifier(
     private val images: ImageLoader,
     private val actions: Actions,
     /**
-     * Opens a room in the app: tapping the notification does, and the room becomes a conversation
-     * shortcut. Null where there's nothing to open (the watch): no shortcuts then either.
+     * Opens a room in the app, at an event if given: tapping the notification does (at its newest
+     * message), and the room becomes a conversation shortcut (no event). Null where there's
+     * nothing to open (the watch): no shortcuts then either.
      */
-    private val roomIntent: ((roomId: String) -> Intent)? = null,
+    private val roomIntent: ((roomId: String, eventId: String?) -> Intent)? = null,
     private val server: () -> HttpUrl?,
     /** Whether a room is a DM, from our cache; null when we don't know the room yet. */
     private val isDirect: suspend (roomId: String) -> Boolean?,
@@ -162,7 +163,7 @@ class RoomNotifier(
         val (people, highlighted) = addMessages(style, fresh, imageAuth)
         val avatar = loadBitmap(latest.roomAvatar, imageAuth)
         val face = face(latest, direct, avatar, imageAuth)
-        val intent = roomIntent?.invoke(roomId)
+        val intent = roomIntent?.invoke(roomId, null)
         if (intent != null) {
             val persons = if (direct) people.values else emptyList()
             val label = ShortcutLabel.of(latest.roomName, owner)
@@ -189,7 +190,9 @@ class RoomNotifier(
                     if (intent != null) {
                         setShortcutId(key(roomId))
                         setLocusId(LocusIdCompat(key(roomId)))
-                        setContentIntent(openRoom(roomId, intent))
+                        // At the newest message notified, so the room opens scrolled to it.
+                        val atNewest = roomIntent?.invoke(roomId, fresh.last().eventId) ?: intent
+                        setContentIntent(openRoom(roomId, atNewest))
                     }
                     actions.add(this, context, roomId, latest.eventId, account)
                 }.build()
@@ -228,7 +231,7 @@ class RoomNotifier(
                     roomId,
                 )
             }
-        val intent = roomIntent?.invoke(roomId)
+        val intent = roomIntent?.invoke(roomId, null)
         val notification =
             NotificationCompat
                 .Builder(context, Channels.invitesOf(account))
