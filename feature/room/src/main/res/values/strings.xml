@@ -368,4 +368,8 @@
     <string name="format_text_color">Coloured text</string>
     <string name="format_text_background">Highlighted text</string>
     <string name="format_math">Math</string>
+    <string name="gif_choice_title">Send this GIF</string>
+    <string name="gif_choice_text">As a GIF, it plays in a message. As a sticker, it shows on its own, as stickers do.</string>
+    <string name="gif_choice_gif">As a GIF</string>
+    <string name="gif_choice_sticker">As a sticker</string>
 </resources>

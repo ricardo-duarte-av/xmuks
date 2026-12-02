@@ -65,7 +65,7 @@ class MediaSender(
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : AccountScoped {
-    private class Upload(
+    private data class Upload(
         val shown: PendingUpload,
         /** One file, or a gallery's (when [PendingUpload.gallery] isn't empty). */
         val media: List<PreparedMedia>,
@@ -80,6 +80,8 @@ class MediaSender(
         val editing: String? = null,
         /** The caption's @room pings everyone (`m.mentions.room`). */
         val mentionRoom: Boolean = false,
+        /** Sent as a sticker (an `m.sticker` event), not as a picture message. */
+        val sticker: Boolean = false,
     )
 
     private val sequence = AtomicLong()
@@ -106,6 +108,8 @@ class MediaSender(
         editing: String? = null,
         /** The caption's @room pings everyone. */
         mentionRoom: Boolean = false,
+        /** Sent as a sticker (a picture from the keyboard), not as a picture message. */
+        sticker: Boolean = false,
     ) {
         val part = partOf(media)
         val shown =
@@ -131,6 +135,7 @@ class MediaSender(
                 seq = sequence.incrementAndGet(),
                 editing = editing,
                 mentionRoom = mentionRoom,
+                sticker = sticker,
             ),
         )
     }
@@ -205,18 +210,7 @@ class MediaSender(
                         change(id) { it.copy(error = e.message ?: e.javaClass.simpleName) }
                     }
             }
-        val restarted =
-            Upload(
-                upload.shown.copy(progress = 0f, error = null),
-                upload.media,
-                upload.replyTo,
-                upload.encrypt,
-                upload.spoiler,
-                job,
-                upload.seq,
-                upload.editing,
-                upload.mentionRoom,
-            )
+        val restarted = upload.copy(shown = upload.shown.copy(progress = 0f, error = null), job = job)
         uploads.update { it + (id to restarted) }
         job.start()
     }
@@ -244,7 +238,7 @@ class MediaSender(
                     upload.shown.caption,
                     upload.replyTo,
                     editing = upload.editing,
-                    baseContent = contents.single(),
+                    baseContent = contents.single().let { if (upload.sticker) asSticker(it) else it },
                     extra = extraContent(upload.spoiler),
                     mentionRoom = upload.mentionRoom,
                 )
@@ -297,22 +291,16 @@ class MediaSender(
         uploads.update { all ->
             val upload = all[id] ?: return@update all
             // Everything but what's shown stays as it was: the job, and the place in the send order.
-            all +
-                (
-                    id to
-                        Upload(
-                            edit(upload.shown),
-                            upload.media,
-                            upload.replyTo,
-                            upload.encrypt,
-                            upload.spoiler,
-                            upload.job,
-                            upload.seq,
-                            upload.editing,
-                        )
-                )
+            all + (id to upload.copy(shown = edit(upload.shown)))
         }
     }
+
+    /**
+     * A file's content as a sticker: gomuks sends an `m.sticker` msgtype as an `m.sticker` event (the
+     * file, encrypted or not, as it was uploaded). No filename for clients to show as its text.
+     */
+    private fun asSticker(content: JsonObject): JsonObject =
+        JsonObject(content - "filename" + ("msgtype" to JsonPrimitive("m.sticker")) + ("body" to JsonPrimitive("")))
 
     override suspend fun clearAccountData() {
         uploads.value.values.forEach { it.job?.cancel() }

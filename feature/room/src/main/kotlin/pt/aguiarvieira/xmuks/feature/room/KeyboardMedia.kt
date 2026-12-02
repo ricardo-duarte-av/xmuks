@@ -9,12 +9,16 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.content.ReceiveContentListener
 import androidx.compose.foundation.content.TransferableContent
 import androidx.compose.foundation.content.consume
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -26,11 +30,11 @@ import java.util.UUID
 /**
  * GIFs and stickers from the keyboard (Gboard's buttons hand them over as content, not text),
  * and images or videos pasted or dropped into the box. The keyboard's grant to read one doesn't
- * last, so each is copied in first, then sent as it is ([onSend]): a quick action, no preview.
- * Text is left to the field.
+ * last, so each is copied in first, then sent as it is ([onSend], saying whether the keyboard gave
+ * it, rather than a paste or a drop): a quick action, no preview. Text is left to the field.
  */
 @Composable
-internal fun rememberMediaReceiver(onSend: (Uri) -> Unit): ReceiveContentListener {
+internal fun rememberMediaReceiver(onSend: (Uri, fromKeyboard: Boolean) -> Unit): ReceiveContentListener {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val send by rememberUpdatedState(onSend)
@@ -40,6 +44,7 @@ internal fun rememberMediaReceiver(onSend: (Uri) -> Unit): ReceiveContentListene
             // into the keyboard, and it waits on our answer (giving up after a second).
             val declared = mediaTypes(content)
             if (declared.isEmpty()) return@ReceiveContentListener content
+            val fromKeyboard = content.source == TransferableContent.Source.Keyboard
             val uris = ArrayList<Uri>()
             val rest =
                 content.consume { item ->
@@ -56,7 +61,7 @@ internal fun rememberMediaReceiver(onSend: (Uri) -> Unit): ReceiveContentListene
                 // The keyboard's read grant is released once its content is collected: keep it
                 // until the copies are made.
                 Reference.reachabilityFence(content)
-                copies.forEach(send)
+                copies.forEach { send(it, fromKeyboard) }
             }
             rest
         }
@@ -92,3 +97,22 @@ private fun copyIn(
         input.use { from -> file.outputStream().use { from.copyTo(it) } }
         FileProvider.getUriForFile(context, context.packageName + ".camera", file)
     }.getOrNull()
+
+/**
+ * A GIF from the keyboard: sent as a GIF (a message that plays) or as a sticker (on its own, as
+ * WhatsApp asks). Tapping outside sends nothing.
+ */
+@Composable
+internal fun GifChoiceDialog(
+    onGif: () -> Unit,
+    onSticker: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.gif_choice_title)) },
+        text = { Text(stringResource(R.string.gif_choice_text)) },
+        confirmButton = { TextButton(onClick = onGif) { Text(stringResource(R.string.gif_choice_gif)) } },
+        dismissButton = { TextButton(onClick = onSticker) { Text(stringResource(R.string.gif_choice_sticker)) } },
+    )
+}

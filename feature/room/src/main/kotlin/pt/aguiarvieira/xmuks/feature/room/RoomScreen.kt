@@ -178,6 +178,7 @@ fun RoomRoute(
     val recent by viewModel.emoji.recent.collectAsStateWithLifecycle()
     val personas by viewModel.personas.personas.collectAsStateWithLifecycle()
     val mediaDraft by viewModel.attach.draft.collectAsStateWithLifecycle()
+    val gifChoice by viewModel.attach.gifChoice.collectAsStateWithLifecycle()
     val prefs by viewModel.prefs.collectAsStateWithLifecycle()
     val pins by viewModel.pins.pins.collectAsStateWithLifecycle()
     val pinnedItems by viewModel.pins.items.collectAsStateWithLifecycle()
@@ -190,6 +191,13 @@ fun RoomRoute(
     val uriHandler = remember(androidContext, onOpenLink) { SafeUriHandler(androidContext, onOpenLink) }
     val focus by viewModel.jump.focus.collectAsStateWithLifecycle()
     LaunchedEffect(jumpTo) { jumpTo?.let(viewModel.jump::reach) }
+    if (gifChoice != null) {
+        GifChoiceDialog(
+            onGif = { viewModel.attach.sendGif(asSticker = false) },
+            onSticker = { viewModel.attach.sendGif(asSticker = true) },
+            onDismiss = viewModel.attach::dismissGif,
+        )
+    }
     LaunchedEffect(refusal) {
         refusal?.let {
             Toast.makeText(androidContext, it, Toast.LENGTH_LONG).show()
@@ -404,8 +412,8 @@ class ComposerActions(
     val onPickReplacement: (android.net.Uri, Replacing) -> Unit = { _, _ -> },
     /** Several picked together: on to the share screen, one caption each. */
     val onPickMany: (List<android.net.Uri>) -> Unit = {},
-    /** From the keyboard: straight to the timeline, no preview. */
-    val onSendNow: (android.net.Uri) -> Unit = {},
+    /** From the keyboard (or pasted, dropped): straight to the timeline, no preview. */
+    val onSendNow: (android.net.Uri, fromKeyboard: Boolean) -> Unit = { _, _ -> },
     val onChooseSize: (ImageSize) -> Unit = {},
     val onSendMedia: (caption: String, spoiler: Boolean, mentionRoom: Boolean) -> Unit = { _, _, _ -> },
     val onCancelMedia: () -> Unit = {},

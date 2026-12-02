@@ -74,6 +74,11 @@ class MediaActions(
     private val _draft = MutableStateFlow<MediaDraft?>(null)
     val draft: StateFlow<MediaDraft?> = _draft.asStateFlow()
 
+    private val _gifChoice = MutableStateFlow<PickedFile?>(null)
+
+    /** A GIF from the keyboard, waiting to be sent as a GIF or as a sticker. */
+    val gifChoice: StateFlow<PickedFile?> = _gifChoice.asStateFlow()
+
     /** Resized versions made so far, by size. */
     private val resized = HashMap<ImageSize, File>()
     private var sizing: Job? = null
@@ -196,16 +201,52 @@ class MediaActions(
         }
     }
 
-    /** From the keyboard (a GIF, a sticker): a quick action, so no preview step whatever the setting. */
-    fun sendNow(uri: Uri) {
-        scope.launch { sendAsPicked(preparer.inspect(uri)) }
+    /**
+     * From the keyboard (a GIF, a sticker) or pasted: a quick action, so no preview step whatever
+     * the setting. From the keyboard, a small still picture (an Emoji Kitchen emoji, a sticker) goes
+     * as a sticker, and a GIF waits on [gifChoice]: as a GIF, or as a sticker.
+     */
+    fun sendNow(
+        uri: Uri,
+        fromKeyboard: Boolean = false,
+    ) {
+        scope.launch {
+            val file = preparer.inspect(uri)
+            when {
+                !fromKeyboard || file.kind != MediaKind.Image -> sendAsPicked(file)
+                file.mimeType == GIF_MIME -> _gifChoice.value = file
+                else -> sendAsPicked(file, sticker = stickerSized(file))
+            }
+        }
     }
 
-    /** No preview step: the file as it is, no caption. */
-    private suspend fun sendAsPicked(file: PickedFile) {
-        if (refused(RoomFeatures.msgtypeOf(file.kind), file.mimeType, file.size)) return
+    /** The GIF waiting on [gifChoice], sent [asSticker] or as a GIF. */
+    fun sendGif(asSticker: Boolean) {
+        val file = _gifChoice.value ?: return
+        _gifChoice.value = null
+        scope.launch { sendAsPicked(file, sticker = asSticker) }
+    }
+
+    /** The GIF waiting on [gifChoice] isn't sent. */
+    fun dismissGif() {
+        _gifChoice.value = null
+    }
+
+    /** Small enough to be a sticker: the keyboard's stickers are, a screenshot from its clipboard isn't. */
+    private suspend fun stickerSized(file: PickedFile): Boolean =
+        preparer.dimensions(file)?.let { (w, h) -> max(w, h) <= STICKER_MAX_SIDE } == true
+
+    /** No preview step: the file as it is, no caption; as a [sticker] when the network takes one. */
+    private suspend fun sendAsPicked(
+        file: PickedFile,
+        sticker: Boolean = false,
+    ) {
+        val asSticker =
+            sticker && features()?.checkMedia(RoomFeatures.STICKER, file.mimeType, file.size)?.any { it.blocks } != true
+        val msgtype = if (asSticker) RoomFeatures.STICKER else RoomFeatures.msgtypeOf(file.kind)
+        if (refused(msgtype, file.mimeType, file.size)) return
         runCatching { preparer.prepare(file, null) }.onSuccess { prepared ->
-            sender.send(roomId, prepared, "", replyTo(), encrypted())
+            sender.send(roomId, prepared, "", replyTo(), encrypted(), sticker = asSticker)
             onSent()
         }
     }
@@ -221,5 +262,12 @@ class MediaActions(
         sizing?.cancel()
         resized.clear()
         _draft.value = null
+    }
+
+    private companion object {
+        const val GIF_MIME = "image/gif"
+
+        /** The longest side a still picture from the keyboard may have to go as a sticker. */
+        const val STICKER_MAX_SIDE = 1024
     }
 }

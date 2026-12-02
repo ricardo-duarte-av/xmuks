@@ -84,7 +84,7 @@ internal fun ComposerCard(
     /** The network a bridged room is on: the hint says the message goes there. */
     network: String? = null,
     /** GIFs and stickers from the keyboard, images pasted in: sent as they are. */
-    onSendMedia: (android.net.Uri) -> Unit = {},
+    onSendMedia: (android.net.Uri, fromKeyboard: Boolean) -> Unit = { _, _ -> },
     /** The longest message the bridged network takes: a count shows near it, and sending past it is dimmed. */
     maxLength: Int? = null,
 ) {
