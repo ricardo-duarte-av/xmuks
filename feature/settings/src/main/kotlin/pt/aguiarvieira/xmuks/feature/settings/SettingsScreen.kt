@@ -56,7 +56,8 @@ fun SettingsRoute(
         }
     val contacts by viewModel.contactsStatus.collectAsStateWithLifecycle()
     val notes = contacts?.let { mapOf(Prefs.syncContacts.key to contactsNote(it)) }.orEmpty()
-    SettingsScreen(layers ?: PrefLayers.EMPTY, edits, error, viewModel::errorShown, onBack, modifier, notes)
+    val account by viewModel.account.collectAsStateWithLifecycle()
+    SettingsScreen(layers ?: PrefLayers.EMPTY, edits, error, viewModel::errorShown, onBack, modifier, notes, account)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -70,6 +71,8 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     /** A line of how things stand under a preference's explanation, by its key. */
     notes: Map<String, String> = emptyMap(),
+    /** The Matrix user whose settings these are (each account has its own); null before it's known. */
+    account: String? = null,
 ) {
     val snackbar = remember { SnackbarHostState() }
     val failed = error?.let { stringResource(R.string.action_failed, it) }
@@ -105,7 +108,18 @@ fun SettingsScreen(
                 .navigationBarsPadding()
                 .fillMaxSize(),
         ) {
-            PrefList(ENTRIES.filter { it.own }, layers, PrefScope.Device, edits, plain = true, notes = notes)
+            val whose =
+                account?.let { stringResource(R.string.settings_per_account, it) }
+                    ?: stringResource(R.string.settings_per_account_shown)
+            PrefList(
+                ENTRIES.filter { it.own },
+                layers,
+                PrefScope.Device,
+                edits,
+                plain = true,
+                notes = notes,
+                header = whose,
+            )
         }
     }
 }

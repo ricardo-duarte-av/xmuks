@@ -118,4 +118,6 @@
         <item quantity="other">%1$d of %2$d people in Contacts</item>
     </plurals>
     <string name="contacts_status_failed">%1$s. Some couldn\'t be added: %2$s</string>
+    <string name="settings_per_account">These settings are for %1$s on this device only. Each account has its own.</string>
+    <string name="settings_per_account_shown">These settings are for the account shown, on this device only. Each account has its own.</string>
 </resources>

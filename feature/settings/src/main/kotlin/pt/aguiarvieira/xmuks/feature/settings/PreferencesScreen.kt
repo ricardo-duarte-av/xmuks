@@ -180,8 +180,20 @@ internal fun PrefList(
     plain: Boolean = false,
     /** A line of how things stand under a preference's explanation, by its key. */
     notes: Map<String, String> = emptyMap(),
+    /** A line above the list: whose settings these are. */
+    header: String? = null,
 ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
+        if (header != null) {
+            item(key = "header", contentType = "header") {
+                Text(
+                    header,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+        }
         shown.groupBy { it.section }.forEach { (section, entries) ->
             stickyHeader(key = section.name, contentType = "heading") { SectionTitle(section.title) }
             items(entries, key = { it.pref.key }, contentType = { it.pref::class }) { entry ->
