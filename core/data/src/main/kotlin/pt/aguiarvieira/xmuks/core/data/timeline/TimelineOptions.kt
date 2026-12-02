@@ -10,6 +10,8 @@ data class TimelineOptions(
     val showProfileChanges: Boolean = true,
     val showDateSeparators: Boolean = true,
     val showReadReceipts: Boolean = true,
+    /** Service members' read receipts left out (xmuks' `xmuks_hide_service_receipts`). */
+    val hideServiceReceipts: Boolean = false,
     /** Events with nothing to render of their own, as their type (gomuks' `show_hidden_events`). */
     val showHidden: Boolean = true,
     /** Link previews bundled in messages (MSC4095, gomuks' `render_url_previews`). */
@@ -39,6 +41,7 @@ data class TimelineOptions(
                 showProfileChanges = layers.get(Prefs.showProfileChanges),
                 showDateSeparators = layers.get(Prefs.showDateSeparators),
                 showReadReceipts = layers.get(Prefs.displayReadReceipts),
+                hideServiceReceipts = layers.get(Prefs.hideServiceReceipts),
                 showHidden = layers.get(Prefs.showHiddenEvents),
                 showUrlPreviews = layers.get(Prefs.renderUrlPreviews),
             )

@@ -19,6 +19,7 @@ import pt.aguiarvieira.xmuks.core.data.timeline.TimelineItemBuilder
 import pt.aguiarvieira.xmuks.core.data.timeline.TimelineOptions
 import pt.aguiarvieira.xmuks.core.data.timeline.TimelineSnapshot
 import pt.aguiarvieira.xmuks.core.data.timeline.previewHtmlOf
+import pt.aguiarvieira.xmuks.core.data.timeline.serviceMembersOf
 import pt.aguiarvieira.xmuks.core.protocol.Event
 import pt.aguiarvieira.xmuks.core.protocol.GomuksJson
 import pt.aguiarvieira.xmuks.core.protocol.LocalContent
@@ -412,6 +413,53 @@ class TimelineItemBuilderTest {
         val msgs = builder.build(snapshot, emptyMap()).messages()
         assertEquals(listOf("@ann:x"), msgs[0].readBy.map { it.userId })
         assertEquals(listOf("@cat:x"), msgs[1].readBy.map { it.userId }) // not us
+    }
+
+    @Test
+    fun `service members' receipts are left out when that's preferred`() {
+        val message = ev()
+        val snapshot =
+            TimelineSnapshot(
+                "!r",
+                events = listOf(message),
+                eventsByRowId = mapOf(message.rowId to message),
+                receiptsByEventId =
+                    mapOf(
+                        message.eventId to
+                            listOf(
+                                Receipt(userId = "@bot:x", receiptType = "m.read", eventId = message.eventId, timestamp = 2),
+                                Receipt(userId = "@ann:x", receiptType = "m.read", eventId = message.eventId, timestamp = 1),
+                            ),
+                    ),
+                loaded = true,
+            )
+        val hiding =
+            TimelineItemBuilder(me = "@me:x", options = TimelineOptions(hideServiceReceipts = true), zone = ZoneOffset.UTC)
+        val bots = setOf("@bot:x")
+        assertEquals(
+            listOf("@ann:x"),
+            hiding
+                .build(snapshot, emptyMap(), serviceMembers = bots)
+                .messages()[0]
+                .readBy
+                .map { it.userId }
+        )
+        assertEquals(
+            listOf("@bot:x", "@ann:x"),
+            builder
+                .build(snapshot, emptyMap(), serviceMembers = bots)
+                .messages()[0]
+                .readBy
+                .map { it.userId },
+        )
+    }
+
+    @Test
+    fun `service members come from member hints and Element's functional members`() {
+        val hints = ev(type = "m.member_hints", stateKey = "", content = """{"service_members":["@bot:x"]}""")
+        val functional = ev(type = "io.element.functional_members", stateKey = "", content = """{"service_members":["@bridge:x",3]}""")
+        val other = ev(type = "io.element.functional_members", stateKey = "x", content = """{"service_members":["@no:x"]}""")
+        assertEquals(setOf("@bot:x", "@bridge:x"), serviceMembersOf(listOf(hints, functional, other)))
     }
 
     @Test

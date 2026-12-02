@@ -57,8 +57,17 @@ object Prefs {
         )
     val lowBandwidth = Pref.Bool("low_bandwidth", false, DEVICE_GLOBAL)
 
+    /**
+     * xmuks' own: read receipts of a room's service members (bots, such as a bridge's, named in its
+     * `io.element.functional_members` / `m.member_hints` state) aren't shown. Also kept in the
+     * account (gomuks web keeps keys it doesn't know when it writes its own), so every device
+     * running xmuks follows it.
+     */
+    val hideServiceReceipts = Pref.Bool("xmuks_hide_service_receipts", false, GLOBAL)
+
     // xmuks' own settings, not gomuks': kept on this device and global only — never in the
-    // account (gomuks web would meet keys it doesn't know), never per room.
+    // account (gomuks web would meet keys it doesn't know), never per room. (The exception above
+    // is a timeline preference, listed with gomuks' in Preferences.)
 
     /** A room with an avatar takes its colours from it. */
     val roomAvatarColors = Pref.Bool("xmuks_room_avatar_colors", true, DEVICE_GLOBAL)

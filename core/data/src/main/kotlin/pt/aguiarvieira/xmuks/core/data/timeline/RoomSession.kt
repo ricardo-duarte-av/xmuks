@@ -201,12 +201,12 @@ class RoomSession(
             combine(profiles, bridgedUsers.networks, ::withNetworks),
             dao.meta().map { it?.userId }.distinctUntilChanged(),
             preferences.map(TimelineOptions::of).distinctUntilChanged(),
-            state.map(::networksOf).distinctUntilChanged(),
-        ) { snap, known, me, options, networks ->
+            state.map { networksOf(it) to serviceMembersOf(it) }.distinctUntilChanged(),
+        ) { snap, known, me, options, (networks, serviceMembers) ->
             resolveMissing(snap, known)
             // In a bridged room, a sender's member event may not say what network they're on.
             if (networks.isNotEmpty()) bridgedUsers.request(snap.events.map { it.sender }, known, me)
-            TimelineItemBuilder(me, options).build(snap, known, networks)
+            TimelineItemBuilder(me, options).build(snap, known, networks, serviceMembers)
         }.flowOn(Dispatchers.Default)
 
     /** Our read marker here (`m.fully_read`): the last event read; gomuks' mark_read moves it. */

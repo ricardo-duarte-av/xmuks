@@ -120,4 +120,6 @@
     <string name="contacts_status_failed">%1$s. Some couldn\'t be added: %2$s</string>
     <string name="settings_per_account">These settings are for %1$s on this device only. Each account has its own.</string>
     <string name="settings_per_account_shown">These settings are for the account shown, on this device only. Each account has its own.</string>
+    <string name="pref_hide_service_receipts">Hide service members\' read receipts</string>
+    <string name="pref_hide_service_receipts_desc">Read receipts of a room\'s service members, such as a bridge\'s bot, aren\'t shown in the timeline</string>
 </resources>

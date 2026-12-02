@@ -8,9 +8,11 @@ import pt.aguiarvieira.xmuks.core.protocol.Receipt
  * their newest main-timeline `m.read` receipt. A receipt on an event the timeline doesn't show
  * (a reaction, an edit, a redaction…) counts for the nearest shown event before it. Receipts move
  * live: [TimelineStore] keeps only each user's newest receipt, so a new one replaces the old.
+ * [hidden] users' receipts are left out (a room's service members, when that's preferred).
  */
 internal fun readersByEvent(
     snapshot: TimelineSnapshot,
+    hidden: Set<String> = emptySet(),
     isShown: (Event) -> Boolean,
 ): Map<String, List<Receipt>> {
     if (snapshot.receiptsByEventId.isEmpty()) return emptyMap()
@@ -18,7 +20,7 @@ internal fun readersByEvent(
     var lastShown: String? = null
     for (event in snapshot.events) {
         if (isShown(event)) lastShown = event.eventId
-        val users = snapshot.receiptsByEventId[event.eventId]?.filter(Receipt::isMainRead)
+        val users = snapshot.receiptsByEventId[event.eventId]?.filter { it.isMainRead() && it.userId !in hidden }
         val target = lastShown
         if (!users.isNullOrEmpty() && target != null) placed += target to users
     }

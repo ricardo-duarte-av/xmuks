@@ -2,6 +2,7 @@ package pt.aguiarvieira.xmuks.feature.settings
 
 import android.Manifest
 import pt.aguiarvieira.xmuks.core.data.prefs.Pref
+import pt.aguiarvieira.xmuks.core.data.prefs.PrefScope
 import pt.aguiarvieira.xmuks.core.data.prefs.Prefs
 
 /** Where a preference is listed. */
@@ -28,8 +29,11 @@ internal class PrefEntry(
     /** Runtime permissions turning it on needs (asked for then). */
     val permissions: List<String> = emptyList(),
 ) {
-    /** xmuks' own setting (listed in Settings), not one of gomuks' preferences. */
-    val own: Boolean get() = pref.key.startsWith("xmuks_")
+    /**
+     * xmuks' own device-only setting (listed in Settings); gomuks' preferences, and xmuks' own that
+     * can also be kept in the account, are listed in Preferences.
+     */
+    val own: Boolean get() = pref.key.startsWith("xmuks_") && PrefScope.Account !in pref.scopes
 }
 
 /** Labels for a choice's values (the rest show as they are, e.g. code themes and GIF services). */
@@ -88,6 +92,12 @@ internal val ENTRIES: List<PrefEntry> =
             R.string.pref_display_read_receipts,
             R.string.pref_display_read_receipts_desc,
             Section.Timeline
+        ),
+        PrefEntry(
+            Prefs.hideServiceReceipts,
+            R.string.pref_hide_service_receipts,
+            R.string.pref_hide_service_receipts_desc,
+            Section.Timeline,
         ),
         PrefEntry(
             Prefs.showHiddenEvents,

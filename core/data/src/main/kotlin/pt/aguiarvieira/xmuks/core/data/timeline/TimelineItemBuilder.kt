@@ -47,12 +47,16 @@ class TimelineItemBuilder(
         snapshot: TimelineSnapshot,
         profiles: Map<String, MemberProfile>,
         networks: Map<String, SenderNetwork> = emptyMap(),
+        /** The room's service members: their read receipts go when that's preferred. */
+        serviceMembers: Set<String> = emptySet(),
     ): List<TimelineItem> {
         this.networks = networks
         val byEventId = snapshot.eventsByRowId.values.associateBy { it.eventId }
         val members = profiles + membersFromTimeline(snapshot.events)
         val myReactions = myReactions(snapshot.eventsByRowId.values)
-        val readers = if (options.showReadReceipts) readersByEvent(snapshot) { it.isShown() } else emptyMap()
+        val hiddenReaders = if (options.hideServiceReceipts) serviceMembers else emptySet()
+        val readers =
+            if (options.showReadReceipts) readersByEvent(snapshot, hiddenReaders) { it.isShown() } else emptyMap()
         threadSizes =
             snapshot.events
                 .filter { it.relationType == THREAD }
