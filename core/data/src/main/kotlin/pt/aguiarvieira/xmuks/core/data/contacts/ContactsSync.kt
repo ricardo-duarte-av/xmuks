@@ -100,8 +100,9 @@ class ContactsSync(
                 // Every start of the account sees its DMs anew: nothing to do when
                 // they're what was last written.
                 val stamp = stamp(list, others)
-                if (upToDate(me, stamp)) {
-                    _status.value = ContactsStatus(contacts.count(me), list.size)
+                val inContacts = contacts.count(me)
+                if (upToDate(me, stamp, inContacts == list.size)) {
+                    _status.value = ContactsStatus(inContacts, list.size)
                     return@runCatching
                 }
                 val outcome =
@@ -145,14 +146,18 @@ class ContactsSync(
 
     /**
      * What was last written for [me] is still what's wanted ([stamp]), less than a day ago, and its
-     * contacts account is still there. The daily pass takes another look at what may have changed
-     * outside xmuks, and fetches again an avatar that couldn't be fetched (not on every start).
+     * contacts account is still there with everyone in it ([allThere]: contacts taken away while
+     * the account stayed are written again, not left missing until the daily pass). The daily pass
+     * takes another look at what may have changed outside xmuks, and fetches again an avatar that
+     * couldn't be fetched (not on every start).
      */
     private fun upToDate(
         me: String,
         stamp: String,
+        allThere: Boolean,
     ): Boolean =
-        written.getString(me, null) == stamp &&
+        allThere &&
+            written.getString(me, null) == stamp &&
             clock() - written.getLong(me + AT, 0) in 0 until RECHECK_MS &&
             contacts.hasAccount(me)
 
