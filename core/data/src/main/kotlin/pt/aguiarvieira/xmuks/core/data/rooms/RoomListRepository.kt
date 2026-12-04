@@ -165,6 +165,8 @@ class RoomListRepository(
                 ),
             bridgeProtocol = bridgeProtocol,
             bridgeAvatarUrl = media.avatar(bridgeAvatar),
+            lowPriority = lowPriority,
+            favouriteOrder = favouriteOrder,
         )
     }
 

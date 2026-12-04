@@ -175,15 +175,13 @@ internal val ENTRIES: List<PrefEntry> =
             Prefs.pinFavorites,
             R.string.pref_pin_favorites,
             R.string.pref_pin_favorites_desc,
-            Section.RoomList,
-            inXmuks = false
+            Section.RoomList
         ),
         PrefEntry(
             Prefs.pinLowPriority,
             R.string.pref_pin_low_priority,
             R.string.pref_pin_low_priority_desc,
-            Section.RoomList,
-            inXmuks = false
+            Section.RoomList
         ),
         PrefEntry(
             Prefs.muteLowPriority,

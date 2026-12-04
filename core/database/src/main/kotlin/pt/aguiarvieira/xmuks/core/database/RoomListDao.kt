@@ -39,6 +39,8 @@ data class RoomSummaryRow(
     val bridgeAvatar: String? = null,
     /** Tagged `m.lowpriority`: with gomuks' mute_low_priority, its plain unread count doesn't show. */
     val lowPriority: Boolean = false,
+    /** Tagged `m.favourite`: its tag's `order` (0 without one, as gomuks web takes it); null when not a favourite. */
+    val favouriteOrder: Double? = null,
 )
 
 /**
@@ -134,7 +136,8 @@ interface RoomListDao {
             e.type AS previewType, e.sender AS previewSender, e.timestamp AS previewTs,
             (SELECT json_extract(m.content, '$.displayname') FROM room_state s JOIN events m ON m.rowId = s.eventRowId
              WHERE s.roomId = r.roomId AND s.type = 'm.room.member' AND s.stateKey = e.sender) AS previewSenderName,
-            b.protocol AS bridgeProtocol, b.avatar AS bridgeAvatar, $LOW_PRIORITY AS lowPriority
+            b.protocol AS bridgeProtocol, b.avatar AS bridgeAvatar, $LOW_PRIORITY AS lowPriority,
+            $FAVOURITE_ORDER AS favouriteOrder
         FROM rooms r LEFT JOIN events e ON e.rowId = r.previewEventRowId
             LEFT JOIN room_bridges b ON b.roomId = r.roomId
         WHERE r.isSpace = 0
@@ -151,7 +154,8 @@ interface RoomListDao {
             e.type AS previewType, e.sender AS previewSender, e.timestamp AS previewTs,
             (SELECT json_extract(m.content, '$.displayname') FROM room_state s JOIN events m ON m.rowId = s.eventRowId
              WHERE s.roomId = r.roomId AND s.type = 'm.room.member' AND s.stateKey = e.sender) AS previewSenderName,
-            b.protocol AS bridgeProtocol, b.avatar AS bridgeAvatar, $LOW_PRIORITY AS lowPriority
+            b.protocol AS bridgeProtocol, b.avatar AS bridgeAvatar, $LOW_PRIORITY AS lowPriority,
+            $FAVOURITE_ORDER AS favouriteOrder
         FROM rooms r LEFT JOIN events e ON e.rowId = r.previewEventRowId
             LEFT JOIN room_bridges b ON b.roomId = r.roomId
         WHERE r.dmUserId IS NOT NULL AND r.isSpace = 0
@@ -177,7 +181,8 @@ interface RoomListDao {
             e.type AS previewType, e.sender AS previewSender, e.timestamp AS previewTs,
             (SELECT json_extract(m.content, '$.displayname') FROM room_state s JOIN events m ON m.rowId = s.eventRowId
              WHERE s.roomId = r.roomId AND s.type = 'm.room.member' AND s.stateKey = e.sender) AS previewSenderName,
-            b.protocol AS bridgeProtocol, b.avatar AS bridgeAvatar, $LOW_PRIORITY AS lowPriority
+            b.protocol AS bridgeProtocol, b.avatar AS bridgeAvatar, $LOW_PRIORITY AS lowPriority,
+            $FAVOURITE_ORDER AS favouriteOrder
         FROM rooms r LEFT JOIN events e ON e.rowId = r.previewEventRowId
             LEFT JOIN room_bridges b ON b.roomId = r.roomId
         WHERE r.isSpace = 0 AND r.roomId IN (SELECT id FROM tree)
@@ -234,7 +239,8 @@ interface RoomListDao {
             e.type AS previewType, e.sender AS previewSender, e.timestamp AS previewTs,
             (SELECT json_extract(m.content, '$.displayname') FROM room_state s JOIN events m ON m.rowId = s.eventRowId
              WHERE s.roomId = r.roomId AND s.type = 'm.room.member' AND s.stateKey = e.sender) AS previewSenderName,
-            b.protocol AS bridgeProtocol, b.avatar AS bridgeAvatar, $LOW_PRIORITY AS lowPriority
+            b.protocol AS bridgeProtocol, b.avatar AS bridgeAvatar, $LOW_PRIORITY AS lowPriority,
+            $FAVOURITE_ORDER AS favouriteOrder
         FROM rooms r LEFT JOIN events e ON e.rowId = r.previewEventRowId
             LEFT JOIN room_bridges b ON b.roomId = r.roomId
         WHERE r.roomId = :roomId
@@ -251,7 +257,8 @@ interface RoomListDao {
             e.type AS previewType, e.sender AS previewSender, e.timestamp AS previewTs,
             (SELECT json_extract(m.content, '$.displayname') FROM room_state s JOIN events m ON m.rowId = s.eventRowId
              WHERE s.roomId = r.roomId AND s.type = 'm.room.member' AND s.stateKey = e.sender) AS previewSenderName,
-            b.protocol AS bridgeProtocol, b.avatar AS bridgeAvatar, $LOW_PRIORITY AS lowPriority
+            b.protocol AS bridgeProtocol, b.avatar AS bridgeAvatar, $LOW_PRIORITY AS lowPriority,
+            $FAVOURITE_ORDER AS favouriteOrder
         FROM rooms r LEFT JOIN events e ON e.rowId = r.previewEventRowId
             LEFT JOIN room_bridges b ON b.roomId = r.roomId
         WHERE r.roomId IN (:roomIds)
@@ -338,6 +345,15 @@ interface RoomListDao {
 private const val LOW_PRIORITY =
     "EXISTS (SELECT 1 FROM account_data a WHERE a.roomId = r.roomId AND a.type = 'm.tag'" +
         " AND json_extract(a.content, '\$.tags.\"m.lowpriority\"') IS NOT NULL)"
+
+/**
+ * Room `r`'s `m.favourite` tag order, NULL when it isn't a favourite. An order missing or not a
+ * number counts as 0, as gomuks web's `+order || 0` does.
+ */
+private const val FAVOURITE_ORDER =
+    "(SELECT COALESCE(CAST(json_extract(a.content, '\$.tags.\"m.favourite\".order') AS REAL), 0)" +
+        " FROM account_data a WHERE a.roomId = r.roomId AND a.type = 'm.tag'" +
+        " AND json_extract(a.content, '\$.tags.\"m.favourite\"') IS NOT NULL)"
 
 /**
  * Room `r` counts as unread in totals: unread messages (not in a low-priority room while the query's

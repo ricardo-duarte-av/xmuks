@@ -176,6 +176,26 @@ class RoomListQueriesTest {
     }
 
     @Test
+    fun `favourites carry their tag order, 0 without a usable one`() {
+        spaces()
+        runBlocking {
+            db.syncDao().upsertAccountData(
+                listOf(
+                    AccountDataEntity("!a", "m.tag", """{"tags":{"m.favourite":{"order":0.25}}}""", 0),
+                    AccountDataEntity("!b", "m.tag", """{"tags":{"m.favourite":{}}}""", 0),
+                    AccountDataEntity("!c", "m.tag", """{"tags":{"m.favourite":{"order":"x"},"m.lowpriority":{}}}""", 0),
+                ),
+            )
+        }
+        val rows = runBlocking { dao.chats().first() }.associateBy { it.roomId }
+        assertEquals(0.25, rows.getValue("!a").favouriteOrder)
+        assertEquals(0.0, rows.getValue("!b").favouriteOrder)
+        assertEquals(0.0, rows.getValue("!c").favouriteOrder)
+        assertEquals(true, rows.getValue("!c").lowPriority)
+        assertEquals(null, rows.getValue("!dm").favouriteOrder)
+    }
+
+    @Test
     fun `chats include DMs, the DM tab only DMs, newest first`() {
         spaces()
         assertEquals(listOf("!c", "!dm", "!b", "!a"), runBlocking { dao.chats().first() }.map { it.roomId })

@@ -39,6 +39,10 @@ data class RoomSummary(
     val dmUserId: String? = null,
     /** The room was upgraded (tombstoned): talk has moved on to another room. */
     val replaced: Boolean = false,
+    /** Tagged `m.lowpriority`. */
+    val lowPriority: Boolean = false,
+    /** Tagged `m.favourite`: its tag's order (0 without one); null when not a favourite. */
+    val favouriteOrder: Double? = null,
 )
 
 /** What kind of call a room has going on, for its badge. */
