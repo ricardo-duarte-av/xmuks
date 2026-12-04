@@ -51,13 +51,13 @@ class RoomOrderTest {
 
     @Test fun `low priority to the bottom, keeping recency`() = assertEquals(listOf("alpha", "echo", "bravo", "foxtrot", "delta", "charlie"), order(pinLowPriority = true))
 
-    @Test fun `both: a low priority favourite stays low, first of them`() =
+    @Test fun `both, a low priority favourite stays low, first of them`() =
         assertEquals(
             listOf("bravo", "echo", "foxtrot", "alpha", "charlie", "delta"),
             order(pinFavourites = true, pinLowPriority = true),
         )
 
-    @Test fun `both with names: groups first, then by name`() =
+    @Test fun `both with names, groups first, then by name`() =
         assertEquals(
             listOf("bravo", "echo", "foxtrot", "alpha", "charlie", "delta"),
             order(alphabetical = true, pinFavourites = true, pinLowPriority = true),
