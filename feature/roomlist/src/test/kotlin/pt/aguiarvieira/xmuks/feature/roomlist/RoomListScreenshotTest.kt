@@ -292,6 +292,34 @@ class RoomListScreenshotTest {
             }
         }
 
+    /** Pinned and muted rooms beside times of every width: the marks keep one column. */
+    private fun marks(
+        name: String,
+        threeLines: Boolean,
+    ) = capture(name) {
+        val display = RoomListDisplay(threeLines = threeLines, pinFavourites = true, pinLowPriority = true)
+        CompositionLocalProvider(LocalRoomListDisplay provides display) {
+            Column {
+                val long = "a longer message, long enough that it needs a second line to be read in full"
+                RoomListItem(room("!a", "Pinned", "short", "Kim").copy(favouriteOrder = 0.1), now, onClick = {})
+                RoomListItem(
+                    room("!b", "Pinned and muted", long, "Bo", minutesAgo = 60L * 24 * 3, unread = Unread(4, 4))
+                        .copy(favouriteOrder = 0.2, muted = true),
+                    now,
+                    onClick = {},
+                )
+                RoomListItem(room("!c", "Muted", long, "Rui", minutesAgo = 60L * 24 * 40).copy(muted = true), now, onClick = {})
+                RoomListItem(room("!d", "Plain", "nothing marked", "Ana", minutesAgo = 60L * 24 * 400), now, onClick = {})
+            }
+        }
+    }
+
+    @Test
+    fun rowMarks() = marks("room_rows_marks", threeLines = false)
+
+    @Test
+    fun rowMarksThreeLines() = marks("room_rows_three_lines", threeLines = true)
+
     @Test
     fun notifications() =
         capture("notifications") {
