@@ -9,17 +9,20 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import pt.aguiarvieira.xmuks.core.data.timeline.TimelineSnapshot
+import pt.aguiarvieira.xmuks.core.protocol.Event
 
 /**
  * Shows an event asked for from elsewhere (a mention, a search hit, a link): in the live timeline
  * when it's loaded or a few pages back (gomuks pages from its own store first), else in a window
- * around it ([showContext], `get_event_context`).
+ * around it ([showContext], `get_event_context`). A reaction or an edit has no row of its own: the
+ * message it's on is shown instead (a reaction's notification lands on the message reacted to).
  */
 class EventJump(
     private val scope: CoroutineScope,
     private val timeline: Flow<TimelineSnapshot>,
     private val loadOlder: suspend () -> Unit,
     private val showContext: (eventId: String) -> Unit,
+    private val fetch: suspend (eventId: String) -> Event? = { null },
 ) {
     private val _focus = MutableStateFlow<String?>(null)
 
@@ -33,13 +36,20 @@ class EventJump(
         if (eventId == reached) return
         reached = eventId
         scope.launch {
-            val live = withTimeoutOrNull(TIMEOUT_MS) { inLiveTimeline(eventId) } == true
-            if (live) _focus.value = eventId else showContext(eventId)
+            val target = withTimeoutOrNull(RESOLVE_MS) { shownAs(eventId) } ?: eventId
+            val live = withTimeoutOrNull(TIMEOUT_MS) { inLiveTimeline(target) } == true
+            if (live) _focus.value = target else showContext(target)
         }
     }
 
     fun done() {
         _focus.value = null
+    }
+
+    /** The event whose row shows [eventId]: held in the live timeline, else asked of gomuks. */
+    private suspend fun shownAs(eventId: String): String {
+        val held = timeline.first { it.loaded }.events.firstOrNull { it.eventId == eventId }
+        return (held ?: fetch(eventId))?.shownAs() ?: eventId
     }
 
     private suspend fun inLiveTimeline(eventId: String): Boolean {
@@ -56,5 +66,12 @@ class EventJump(
         /** How far back the live timeline is paged before a window around the event is shown instead. */
         const val PAGES = 3
         const val TIMEOUT_MS = 10_000L
+        const val RESOLVE_MS = 3_000L
     }
 }
+
+/** Relations folded into the event they point at, with no row of their own. */
+private val FOLDED = setOf("m.annotation", "m.replace")
+
+/** The event whose row shows this one: the target of a reaction or an edit, else itself. */
+internal fun Event.shownAs(): String = relatesTo?.takeIf { relationType in FOLDED } ?: eventId

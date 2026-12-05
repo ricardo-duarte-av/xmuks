@@ -481,6 +481,7 @@ class RoomViewModel
                 timeline,
                 loadOlder = { thread?.loadOlder() ?: session.loadOlder() },
                 showContext = ::showContext,
+                fetch = { session.events.fetch(roomId, it) },
             )
 
         init {

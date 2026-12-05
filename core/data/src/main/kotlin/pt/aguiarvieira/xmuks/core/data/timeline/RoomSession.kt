@@ -67,7 +67,7 @@ class RoomSession(
     /** Bridged users' networks from their global profiles, shared by every room. */
     private val bridgedUsers: BridgedUsers = BridgedUsers(exec, scope),
     /** Events fetched one by one, held across rooms and opens. */
-    private val events: EventCache = EventCache(exec),
+    val events: EventCache = EventCache(exec),
     /** Where fetched member events are written back, so the room list and the next open see them. */
     private val memberStore: MemberStore? = null,
 ) {
