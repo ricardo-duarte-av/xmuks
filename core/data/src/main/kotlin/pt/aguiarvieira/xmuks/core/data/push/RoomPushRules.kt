@@ -63,6 +63,15 @@ class RoomPushRules(
             ours ?: synced
         }.distinctUntilChanged()
 
+    /** Rooms set not to notify for every message (mentions and keywords only, or nothing). */
+    val muted: Flow<Set<String>> =
+        combine(
+            dao.accountData("", PUSH_RULES).map { json -> json?.let { mutedIn(parse(it)) }.orEmpty() },
+            chosen,
+        ) { synced, mine ->
+            synced - mine.filterValues { it !in MUTED }.keys + mine.filterValues { it in MUTED }.keys
+        }.distinctUntilChanged()
+
     /**
      * Replaces whatever rule the room had with [setting]'s; null when done, else why not. Both
      * possible rules are deleted first whether or not our copy of the rules has them: gomuks'
@@ -165,6 +174,18 @@ class RoomPushRules(
         private const val OVERRIDE = "override"
         private const val ROOM = "room"
         private const val NOT_FOUND = "M_NOT_FOUND"
+
+        /** The settings that don't notify for every message. */
+        val MUTED = setOf(RoomNotifications.MentionsAndKeywords, RoomNotifications.Off)
+
+        /** Every room muted in the account's push rules: rules named after a room (`!…`). */
+        fun mutedIn(pushRules: JsonObject?): Set<String> {
+            val global = pushRules?.get("global") as? JsonObject ?: return emptySet()
+            return listOf(OVERRIDE, ROOM)
+                .flatMap { kind -> (global[kind] as? JsonArray).orEmpty() }
+                .mapNotNull { (it as? JsonObject)?.str("rule_id")?.takeIf { id -> id.startsWith("!") } }
+                .filterTo(HashSet()) { settingOf(pushRules, it) in MUTED }
+        }
 
         /** The room's setting in the account's push rules. */
         fun settingOf(

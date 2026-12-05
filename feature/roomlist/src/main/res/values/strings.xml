@@ -97,6 +97,9 @@
     <string name="invite_line_space">%1$s invited you to a space</string>
     <string name="invite_line_unknown">You\'re invited</string>
     <string name="call_in_progress">Call in progress</string>
+    <string name="room_pinned_top">Pinned to the top</string>
+    <string name="room_pinned_bottom">Pinned to the bottom</string>
+    <string name="room_muted">Muted</string>
     <string name="directory_open">Room directory</string>
     <string name="directory_search">Search %1$s’s directory</string>
     <string name="directory_spaces_only">Spaces only</string>

@@ -24,16 +24,36 @@ data class RoomListDisplay(
     val unreadCount: Boolean = false,
     /** Mentions keep the plain badge colour, marked with an @. */
     val mentionAt: Boolean = false,
+    /** Favourites are kept on top (`pin_favorites`): marked with a pin. */
+    val pinFavourites: Boolean = false,
+    /** Low priority rooms are kept at the bottom (`pin_low_priority`): marked with a pin. */
+    val pinLowPriority: Boolean = false,
 ) {
+    /** Where [room] is held regardless of activity, as [roomOrder] sorts it; null when it isn't. */
+    fun pinOf(room: RoomSummary): Pin? =
+        when {
+            // A low priority favourite stays with the low priority rooms.
+            pinLowPriority && room.lowPriority -> Pin.Bottom
+
+            pinFavourites && room.favouriteOrder != null -> Pin.Top
+
+            else -> null
+        }
+
     companion object {
         fun of(layers: PrefLayers): RoomListDisplay =
             RoomListDisplay(
                 showPreview = layers.get(Prefs.roomListPreview),
                 unreadCount = layers.get(Prefs.unreadCount),
                 mentionAt = layers.get(Prefs.mentionAt),
+                pinFavourites = layers.get(Prefs.pinFavorites),
+                pinLowPriority = layers.get(Prefs.pinLowPriority),
             )
     }
 }
+
+/** Where a pinned room is held in the list. */
+enum class Pin { Top, Bottom }
 
 val LocalRoomListDisplay = staticCompositionLocalOf { RoomListDisplay() }
 
@@ -44,15 +64,32 @@ private val byName: Collator = Collator.getInstance().apply { strength = Collato
  * Rooms in gomuks web's order: low priority ones last (`pin_low_priority`), then favourites first, by
  * their tag's order (`pin_favorites`), then by name (`alphabetical_order`) or else most recent first,
  * as the queries already give them (the sort is stable). A low priority favourite stays with the low
- * priority rooms, first among them, as in gomuks.
+ * priority rooms, first among them, as in gomuks. Rooms in [muted] are marked so.
  */
-internal fun Flow<List<RoomSummary>>.ordered(prefs: Flow<PrefLayers>): Flow<List<RoomSummary>> =
-    combine(prefs) { rooms, layers ->
+internal fun Flow<List<RoomSummary>>.ordered(
+    prefs: Flow<PrefLayers>,
+    muted: Flow<Set<String>>,
+): Flow<List<RoomSummary>> =
+    combine(this, prefs, muted) { rooms, layers, mutedIds ->
+        val marked =
+            if (mutedIds.isEmpty()) {
+                rooms
+            } else {
+                rooms.map {
+                    if (it.roomId in
+                        mutedIds
+                    ) {
+                        it.copy(muted = true)
+                    } else {
+                        it
+                    }
+                }
+            }
         roomOrder(
             alphabetical = layers.get(Prefs.alphabeticalOrder),
             pinFavourites = layers.get(Prefs.pinFavorites),
             pinLowPriority = layers.get(Prefs.pinLowPriority),
-        )?.let(rooms::sortedWith) ?: rooms
+        )?.let(marked::sortedWith) ?: marked
     }
 
 /** The order [ordered] sorts by; null when the rooms keep the order they came in (most recent first). */

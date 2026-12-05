@@ -43,6 +43,8 @@ data class RoomSummary(
     val lowPriority: Boolean = false,
     /** Tagged `m.favourite`: its tag's order (0 without one); null when not a favourite. */
     val favouriteOrder: Double? = null,
+    /** Set not to notify for every message (`m.push_rules`): filled in by the room lists. */
+    val muted: Boolean = false,
 )
 
 /** What kind of call a room has going on, for its badge. */

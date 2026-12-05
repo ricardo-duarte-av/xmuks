@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pt.aguiarvieira.xmuks.core.data.media.MediaUrls
 import pt.aguiarvieira.xmuks.core.data.prefs.PreferenceStore
+import pt.aguiarvieira.xmuks.core.data.push.RoomPushRules
 import pt.aguiarvieira.xmuks.core.data.roominfo.RoomInfoRepository
 import pt.aguiarvieira.xmuks.core.data.roominfo.SpaceHierarchyRepository
 import pt.aguiarvieira.xmuks.core.data.rooms.InvitesRepository
@@ -87,6 +88,7 @@ class SpaceViewModel
         roomInfo: RoomInfoRepository,
         private val hierarchy: SpaceHierarchyRepository,
         val media: MediaUrls,
+        pushRules: RoomPushRules,
     ) : ViewModel() {
         @AssistedFactory
         interface Factory {
@@ -111,7 +113,7 @@ class SpaceViewModel
         val rooms: StateFlow<List<RoomSummary>?> =
             _filter
                 .flatMapLatest { rooms.roomsInSpace(it ?: spaceId) }
-                .ordered(preferences.layers())
+                .ordered(preferences.layers(), pushRules.muted)
                 .stateIn(viewModelScope, WHILE_VISIBLE, null)
 
         private val loads = MutableStateFlow(HierarchyLoad())

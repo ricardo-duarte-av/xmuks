@@ -43,4 +43,24 @@ class RoomPushRulesTest {
         assertEquals(RoomNotifications.Default, RoomPushRules.settingOf(rules(room = """{"rule_id": "!other", "actions": []}"""), "!r"))
         assertEquals(RoomNotifications.Default, RoomPushRules.settingOf(null, "!r"))
     }
+
+    @Test
+    fun `muted rooms are those whose own rule doesn't notify for every message`() {
+        val all =
+            rules(
+                override =
+                    """
+                    {"rule_id": "!off", "enabled": true, "actions": []},
+                    {"rule_id": "!disabled", "enabled": false, "actions": []},
+                    {"rule_id": "reaction_notify_small_rooms", "enabled": true, "actions": ["notify"]}
+                    """,
+                room =
+                    """
+                    {"rule_id": "!quiet", "enabled": true, "actions": []},
+                    {"rule_id": "!loud", "enabled": true, "actions": ["notify"]}
+                    """,
+            )
+        assertEquals(setOf("!off", "!quiet"), RoomPushRules.mutedIn(all))
+        assertEquals(emptySet<String>(), RoomPushRules.mutedIn(null))
+    }
 }

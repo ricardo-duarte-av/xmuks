@@ -64,4 +64,17 @@ class RoomOrderTest {
         )
 
     @Test fun `alphabetical alone`() = assertEquals(listOf("alpha", "bravo", "charlie", "delta", "echo", "foxtrot"), order(alphabetical = true))
+
+    @Test
+    fun `pins mark the rooms each setting holds in place`() {
+        val both = RoomListDisplay(pinFavourites = true, pinLowPriority = true)
+        assertEquals(Pin.Top, both.pinOf(room("echo", favourite = 0.5)))
+        assertEquals(Pin.Bottom, both.pinOf(room("delta", low = true)))
+        assertEquals("a low priority favourite stays at the bottom", Pin.Bottom, both.pinOf(room("charlie", 0.5, low = true)))
+        assertNull(both.pinOf(room("alpha")))
+        assertNull("not pinned without the setting", RoomListDisplay().pinOf(room("echo", favourite = 0.5)))
+        val top = RoomListDisplay(pinFavourites = true)
+        assertEquals(Pin.Top, top.pinOf(room("charlie", 0.5, low = true)))
+        assertNull(top.pinOf(room("delta", low = true)))
+    }
 }

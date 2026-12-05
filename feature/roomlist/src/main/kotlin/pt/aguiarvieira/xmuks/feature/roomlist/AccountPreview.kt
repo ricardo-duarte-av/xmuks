@@ -41,8 +41,14 @@ private data class Lists(
 internal fun AccountGraph.preview(): Flow<AccountPreview> {
     val rooms = roomListRepository
     val prefs = preferences.layers()
+    val muted = roomPushRules.muted
     val lists =
-        combine(rooms.chats().ordered(prefs), rooms.directMessages().ordered(prefs), rooms.topLevelSpaces(), ::Lists)
+        combine(
+            rooms.chats().ordered(prefs, muted),
+            rooms.directMessages().ordered(prefs, muted),
+            rooms.topLevelSpaces(),
+            ::Lists,
+        )
     val invited = invites.invites().map { list -> list.map { InviteRow(it, invites.media.avatar(it.avatarMxc)) } }
     val login = store.credentials()?.let { "${it.username} · ${it.serverUrl.host}" }.orEmpty()
     return combine(lists, invited, rooms.ownProfile(), rooms.tabBadges(), prefs.map(RoomListDisplay::of)) {

@@ -17,6 +17,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import pt.aguiarvieira.xmuks.core.account.CredentialStore
 import pt.aguiarvieira.xmuks.core.data.connection.SyncController
 import pt.aguiarvieira.xmuks.core.data.prefs.PreferenceStore
+import pt.aguiarvieira.xmuks.core.data.push.RoomPushRules
 import pt.aguiarvieira.xmuks.core.data.rooms.Invite
 import pt.aguiarvieira.xmuks.core.data.rooms.InvitesRepository
 import pt.aguiarvieira.xmuks.core.data.rooms.OwnProfile
@@ -48,6 +49,7 @@ class HomeViewModel
         store: CredentialStore,
         preferences: PreferenceStore,
         private val actions: RoomListActions,
+        pushRules: RoomPushRules,
     ) : ViewModel() {
         val search = SearchQueries()
 
@@ -59,16 +61,14 @@ class HomeViewModel
         val chats: StateFlow<List<RoomSummary>?> =
             rooms
                 .chats()
-                .ordered(
-                    prefs
-                ).filteredBy(search.chats) { it.name }
+                .ordered(prefs, pushRules.muted)
+                .filteredBy(search.chats) { it.name }
                 .stateIn(viewModelScope, WHILE_VISIBLE, null)
         val dms: StateFlow<List<RoomSummary>?> =
             rooms
                 .directMessages()
-                .ordered(
-                    prefs
-                ).filteredBy(search.dms) { it.name }
+                .ordered(prefs, pushRules.muted)
+                .filteredBy(search.dms) { it.name }
                 .stateIn(viewModelScope, WHILE_VISIBLE, null)
         private val topLevelSpaces = rooms.topLevelSpaces()
 

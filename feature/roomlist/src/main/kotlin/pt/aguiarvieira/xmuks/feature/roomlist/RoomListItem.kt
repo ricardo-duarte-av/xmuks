@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import pt.aguiarvieira.xmuks.core.data.rooms.CallBadge
 import pt.aguiarvieira.xmuks.core.data.rooms.Preview
@@ -125,6 +127,14 @@ fun RoomListItem(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).sharedElement(SharedKeys.title(room.roomId, sharedScope)),
                 )
+                // As tall as the timestamp's text, so the row is no taller for them.
+                val markSize =
+                    with(LocalDensity.current) {
+                        MaterialTheme.typography.labelMedium.fontSize
+                            .toDp()
+                    }
+                display.pinOf(room)?.let { PinMark(it, markSize) }
+                if (room.muted) MutedMark(markSize)
                 Text(
                     text = ListTimestamps.format(room.timestamp, now, is24Hour = is24Hour),
                     style = MaterialTheme.typography.labelMedium,
@@ -174,6 +184,32 @@ private fun CallPulse(call: CallBadge) {
                 scaleY = scale
                 alpha = PULSE_MIN_ALPHA + (1f - PULSE_MIN_ALPHA) * beat
             },
+    )
+}
+
+/** Held on top (a favourite) or at the bottom (low priority) by the list's pin settings. */
+@Composable
+private fun PinMark(
+    pin: Pin,
+    size: Dp,
+) {
+    Icon(
+        painterResource(R.drawable.ic_pin),
+        contentDescription =
+            stringResource(if (pin == Pin.Top) R.string.room_pinned_top else R.string.room_pinned_bottom),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(size),
+    )
+}
+
+/** The room doesn't notify for every message (mentions and keywords only, or nothing). */
+@Composable
+private fun MutedMark(size: Dp) {
+    Icon(
+        painterResource(R.drawable.ic_notifications_off),
+        contentDescription = stringResource(R.string.room_muted),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(size),
     )
 }
 
