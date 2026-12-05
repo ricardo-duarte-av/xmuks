@@ -122,8 +122,9 @@ class TimelineStoreTest {
             gomuks.newest = 130
             store.onFrame(catchup("!open", "!closed"))
             withTimeout(2_000) { store.observe("!open").first { it.events.last().timelineRowId == 130L } }
-            // The newest page reached back into what was held: joined on, nothing dropped on the way.
-            assertEquals((71L..130L).toList(), ids("!open"))
+            // The newest page reached back into what was held (trimmed to 101..120 when "!closed"
+            // was opened): joined on, nothing dropped on the way.
+            assertEquals((81L..130L).toList(), ids("!open"))
             assertEquals("unwatched rooms keep what's held until their next open", 120L, ids("!closed").last())
             store.open("!closed")
             assertEquals((71L..130L).toList(), ids("!closed"))
@@ -138,8 +139,9 @@ class TimelineStoreTest {
             store.open("!quiet")
             store.open("!marked")
             val marked = SyncRoom(accountData = mapOf("m.fully_read" to AccountData(roomId = "!marked", type = "m.fully_read")))
+            val held = ids("!changed")
             store.onFrame(sync("!changed" to SyncRoom(meta = Room("!changed")), "!marked" to marked, catchup = true))
-            assertEquals("nothing is dropped", (71L..120L).toList(), ids("!changed"))
+            assertEquals("nothing is dropped", held, ids("!changed"))
             store.open("!changed")
             store.open("!quiet")
             store.open("!marked")
@@ -152,8 +154,9 @@ class TimelineStoreTest {
             store.streamChanged(true)
             store.open("!a")
             store.open("!b")
+            val held = ids("!a")
             store.onFrame(sync(clear = true))
-            assertEquals((71L..120L).toList(), ids("!a"))
+            assertEquals("nothing is dropped", held, ids("!a"))
             store.open("!a")
             store.open("!b")
             assertEquals(listOf("!a", "!b"), gomuks.calls.drop(2).map { it.first })
