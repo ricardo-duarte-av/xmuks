@@ -129,6 +129,24 @@ class TimelineStore(
             return state.value.roomId.takeIf { watched }
         }
 
+        /**
+         * What's held may have missed events (a catch-up or full sync carries none of them): it stays
+         * on show, unconfirmed, until the newest page is in. That page joins on if it reaches back
+         * into what's held, or replaces it (see finishNewest): never a hole either way. Returns the
+         * room's ID if someone is looking at it (so it refreshes now).
+         */
+        fun stale(): String? {
+            if (!loaded) return invalidate()
+            // Pages asked for before now may predate what was missed.
+            epoch++
+            loadingOlder = false
+            refreshing = false
+            confirmed = false
+            arrivedMeanwhile.clear()
+            publish()
+            return state.value.roomId.takeIf { watched }
+        }
+
         /** Live events, receipts and the echoes they retire. */
         fun applyLive(sync: SyncRoom) {
             sync.events.forEach { events[it.rowId] = it }
@@ -377,6 +395,9 @@ class TimelineStore(
             room.events.clear()
             room.receipts.clear()
             room.hasMoreBefore = page.hasMore
+            // An older page still on the way was asked for before what it went in front of: dropped.
+            room.epoch++
+            room.loadingOlder = false
         }
         room.addPage(page)
         // Whatever the stream brought while the page was on the way is newer than it, or in it already.
@@ -389,11 +410,30 @@ class TimelineStore(
     private suspend fun applySync(sync: SyncComplete) {
         val reload = mutableListOf<String>()
         mutex.withLock {
-            if (sync.clearState || sync.catchup) {
-                // Events may have been missed: nothing held is trustworthy any more.
-                rooms.values.forEach { it.invalidate()?.let(reload::add) }
-            }
+            val stale =
+                when {
+                    // A full sync: nothing says what changed, so everything held is refreshed.
+                    sync.clearState -> {
+                        rooms.keys.toSet()
+                    }
+
+                    // Only the rooms that changed since we were last connected are listed with
+                    // their metadata: what's held of the rest is current. A room listed only for
+                    // its account data hasn't changed either.
+                    sync.catchup -> {
+                        sync.rooms
+                            .filterValues { it.meta != null }
+                            .keys
+                    }
+
+                    else -> {
+                        emptySet()
+                    }
+                }
+            stale.forEach { roomId -> rooms[roomId]?.stale()?.let(reload::add) }
             sync.rooms.forEach { (roomId, syncRoom) ->
+                // Its newest page covers it (a catch-up's entry holds no timeline anyway).
+                if (roomId in stale) return@forEach
                 val room = rooms[roomId] ?: return@forEach
                 if (syncRoom.reset) {
                     room.invalidate()?.let(reload::add)

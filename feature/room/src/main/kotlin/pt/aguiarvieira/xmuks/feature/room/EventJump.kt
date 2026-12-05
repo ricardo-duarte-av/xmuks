@@ -55,7 +55,9 @@ class EventJump(
     private suspend fun inLiveTimeline(eventId: String): Boolean {
         var pages = 0
         while (true) {
-            val snapshot = timeline.first { it.loaded && !it.loadingOlder }
+            // Not while what's held is being refreshed: an event newer than it (a notification's,
+            // usually) is in the newest page on its way, never in an older one.
+            val snapshot = timeline.first { it.loaded && !it.loadingOlder && !it.refreshing }
             if (snapshot.events.any { it.eventId == eventId }) return true
             if (!snapshot.hasMoreBefore || pages++ == PAGES) return false
             loadOlder()

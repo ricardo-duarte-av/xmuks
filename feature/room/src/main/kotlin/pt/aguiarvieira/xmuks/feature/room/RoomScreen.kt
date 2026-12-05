@@ -956,8 +956,16 @@ private fun LiveTimeline(
                 }
             }
         }
-        // The room came from memory: say its newest messages are on their way.
-        if (timeline.refreshing && items != null) {
+        // The room came from memory: say its newest messages are on their way, if that takes long
+        // enough to notice (a quick refresh that changes nothing shows nothing).
+        val slowRefresh by produceState(false, timeline.refreshing) {
+            value = false
+            if (timeline.refreshing) {
+                delay(REFRESH_BAR_DELAY_MS)
+                value = true
+            }
+        }
+        if (slowRefresh && items != null) {
             LinearProgressIndicator(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 24.dp))
         }
     }
@@ -1152,6 +1160,7 @@ private fun Loading(modifier: Modifier = Modifier) = LoadingIndicator(modifier)
 private const val PREFETCH_DISTANCE = 10
 private const val FAR_FROM_NEWEST = 20
 private const val HIGHLIGHT_MS = 1_600L
+private const val REFRESH_BAR_DELAY_MS = 400L
 
 internal const val DISABLED_ALPHA = 0.38f
 private const val HALF = 0.5f
