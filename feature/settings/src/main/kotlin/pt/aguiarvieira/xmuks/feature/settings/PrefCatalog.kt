@@ -49,6 +49,8 @@ internal val CHOICE_LABELS: Map<String?, Int> =
         "medium" to R.string.choice_tone_medium,
         "medium_dark" to R.string.choice_tone_medium_dark,
         "dark" to R.string.choice_tone_dark,
+        "two" to R.string.choice_lines_two,
+        "three" to R.string.choice_lines_three,
     )
 
 /** Every preference xmuks lists, in order, grouped by [Section]. */
@@ -193,6 +195,12 @@ internal val ENTRIES: List<PrefEntry> =
             Prefs.alphabeticalOrder,
             R.string.pref_alphabetical_order,
             R.string.pref_alphabetical_order_desc,
+            Section.RoomList
+        ),
+        PrefEntry(
+            Prefs.roomListLines,
+            R.string.pref_room_list_lines,
+            R.string.pref_room_list_lines_desc,
             Section.RoomList
         ),
         PrefEntry(Prefs.unreadCount, R.string.pref_unread_count, R.string.pref_unread_count_desc, Section.RoomList),

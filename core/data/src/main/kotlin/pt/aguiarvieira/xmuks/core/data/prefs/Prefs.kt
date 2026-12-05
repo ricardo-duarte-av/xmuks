@@ -93,6 +93,9 @@ object Prefs {
     /** The room list's quiet unread dot becomes the number of unread messages. */
     val unreadCount = Pref.Bool("xmuks_unread_count", false, DEVICE_GLOBAL)
 
+    /** Room list rows: the name and a one-line preview ("two"), or a two-line preview ("three"). */
+    val roomListLines = Pref.Choice("xmuks_room_list_lines", "two", DEVICE_GLOBAL, listOf("two", "three"))
+
     /** A mention keeps the plain badge colour, marked by an @ beside it instead. */
     val mentionAt = Pref.Bool("xmuks_mention_at", false, DEVICE_GLOBAL)
 

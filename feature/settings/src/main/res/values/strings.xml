@@ -83,6 +83,10 @@
     <string name="pref_alphabetical_order_desc">Sort rooms by name instead of recent activity.</string>
     <string name="pref_unread_count">Show unread count</string>
     <string name="pref_unread_count_desc">Rooms with unread messages show how many, instead of a dot.</string>
+    <string name="pref_room_list_lines">Room list rows</string>
+    <string name="pref_room_list_lines_desc">Two lines show a one-line preview of the last message; three lines show two lines of it. Needs the message preview on.</string>
+    <string name="choice_lines_two">Two lines</string>
+    <string name="choice_lines_three">Three lines</string>
     <string name="pref_mention_at">Use @ for mentions in room list</string>
     <string name="pref_mention_at_desc">Mentions and replies keep the usual badge colour, with an @ beside it, instead of turning it red.</string>
     <string name="pref_dm_mentions">Ignore mentions/replies in DMs</string>

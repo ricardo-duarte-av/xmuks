@@ -18,8 +18,8 @@ import java.text.Collator
 @Immutable
 data class RoomListDisplay(
     val showPreview: Boolean = true,
-    val avatar: Dp = 48.dp,
-    val verticalPadding: Dp = 10.dp,
+    /** Three-line rows: the preview gets two lines, the marks a line of their own (`xmuks_room_list_lines`). */
+    val threeLines: Boolean = false,
     /** Quiet unread shows the number of unread messages, not a dot. */
     val unreadCount: Boolean = false,
     /** Mentions keep the plain badge colour, marked with an @. */
@@ -29,6 +29,10 @@ data class RoomListDisplay(
     /** Low priority rooms are kept at the bottom (`pin_low_priority`): marked with a pin. */
     val pinLowPriority: Boolean = false,
 ) {
+    /** Taller rows get a larger avatar, and a little less padding so they don't grow by a whole line. */
+    val avatar: Dp get() = if (threeLines) 56.dp else 48.dp
+    val verticalPadding: Dp get() = if (threeLines) 8.dp else 10.dp
+
     /** Where [room] is held regardless of activity, as [roomOrder] sorts it; null when it isn't. */
     fun pinOf(room: RoomSummary): Pin? =
         when {
@@ -41,14 +45,18 @@ data class RoomListDisplay(
         }
 
     companion object {
-        fun of(layers: PrefLayers): RoomListDisplay =
-            RoomListDisplay(
-                showPreview = layers.get(Prefs.roomListPreview),
+        fun of(layers: PrefLayers): RoomListDisplay {
+            val preview = layers.get(Prefs.roomListPreview)
+            return RoomListDisplay(
+                showPreview = preview,
+                // Without a preview there's nothing to give a second line to.
+                threeLines = preview && layers.get(Prefs.roomListLines) == "three",
                 unreadCount = layers.get(Prefs.unreadCount),
                 mentionAt = layers.get(Prefs.mentionAt),
                 pinFavourites = layers.get(Prefs.pinFavorites),
                 pinLowPriority = layers.get(Prefs.pinLowPriority),
             )
+        }
     }
 }
 
