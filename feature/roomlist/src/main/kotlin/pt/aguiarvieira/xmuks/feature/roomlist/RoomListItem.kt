@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -39,7 +39,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -54,6 +53,7 @@ import pt.aguiarvieira.xmuks.core.designsystem.component.SharedKeys
 import pt.aguiarvieira.xmuks.core.designsystem.component.UnreadBadge
 import pt.aguiarvieira.xmuks.core.designsystem.component.UnreadLevel
 import pt.aguiarvieira.xmuks.core.designsystem.component.sharedElement
+import pt.aguiarvieira.xmuks.core.designsystem.component.unreadBadgeWidth
 import pt.aguiarvieira.xmuks.core.designsystem.util.ListTimestamps
 import pt.aguiarvieira.xmuks.core.richtext.rememberHtmlSnippet
 import pt.aguiarvieira.xmuks.core.richtext.rememberPills
@@ -125,31 +125,43 @@ fun RoomListItem(
         if (display.threeLines) {
             ThreeLines(room, time, sharedScope, Modifier.weight(1f))
         } else {
-            TwoLines(room, time, is24Hour, sharedScope, Modifier.weight(1f))
+            TwoLines(room, time, sharedScope, Modifier.weight(1f))
         }
     }
 }
 
-/** The name with the time, the marks beside it; a one-line preview with the badge. */
+/** The name with the time; a one-line preview, then the marks and the badge, each in a fixed place. */
 @Composable
 private fun TwoLines(
     room: RoomSummary,
     time: String,
-    is24Hour: Boolean,
     sharedScope: String,
     modifier: Modifier = Modifier,
 ) {
-    val unread = room.unread.any
+    val display = LocalRoomListDisplay.current
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             RoomName(room, sharedScope, Modifier.weight(1f))
-            Marks(room)
-            // As wide as the widest time or date can be, so the marks beside it stay in one column.
-            RowTime(time, unread, Modifier.widthIn(min = rememberTimestampSlot(is24Hour)), TextAlign.End)
+            RowTime(time, room.unread.any)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PreviewText(room, lines = 1, MaterialTheme.typography.bodyMedium, Modifier.weight(1f))
-            Badges(room)
+            room.call?.let { CallPulse(it) }
+            val (level, count) = room.unread.level(display.unreadCount)
+            val marked = display.pinOf(room) != null || room.muted
+            // The badge in a slot as wide as it can get, so the marks to its left keep one column;
+            // a row with neither leaves the preview its full width.
+            if (marked || level != UnreadLevel.None) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(MARK_GAP)
+                ) {
+                    Marks(room)
+                    Box(Modifier.width(unreadBadgeWidth(display.mentionAt)), contentAlignment = Alignment.CenterEnd) {
+                        UnreadBadge(level, count, mentionAt = display.mentionAt, fixedWidth = true)
+                    }
+                }
+            }
         }
     }
 }
