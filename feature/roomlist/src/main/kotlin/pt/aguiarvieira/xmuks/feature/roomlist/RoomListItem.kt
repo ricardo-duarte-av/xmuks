@@ -12,29 +12,25 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -43,7 +39,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -62,8 +57,6 @@ import pt.aguiarvieira.xmuks.core.designsystem.component.sharedElement
 import pt.aguiarvieira.xmuks.core.designsystem.util.ListTimestamps
 import pt.aguiarvieira.xmuks.core.richtext.rememberHtmlSnippet
 import pt.aguiarvieira.xmuks.core.richtext.rememberPills
-import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
 
 @Composable
 fun RoomListItem(
@@ -152,16 +145,7 @@ private fun TwoLines(
             RoomName(room, sharedScope, Modifier.weight(1f))
             Marks(room)
             // As wide as the widest time or date can be, so the marks beside it stay in one column.
-            val style = MaterialTheme.typography.labelMedium
-            Text(
-                text = time,
-                style = style,
-                color = if (unread) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = if (unread) FontWeight.Bold else FontWeight.Normal,
-                textAlign = TextAlign.End,
-                maxLines = 1,
-                modifier = Modifier.widthIn(min = rememberTimestampSlot(is24Hour, style)),
-            )
+            RowTime(time, unread, Modifier.widthIn(min = rememberTimestampSlot(is24Hour)), TextAlign.End)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PreviewText(room, lines = 1, MaterialTheme.typography.bodyMedium, Modifier.weight(1f))
@@ -182,31 +166,45 @@ private fun ThreeLines(
     modifier: Modifier = Modifier,
 ) {
     val unread = room.unread.any
-    Row(modifier = modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    val nameStyle = MaterialTheme.typography.titleMedium
+    // A shade tighter than body text, so three lines stay close to two in height.
+    val previewStyle = MaterialTheme.typography.bodyMedium.copy(lineHeight = PREVIEW_LINE_HEIGHT)
+    val (nameLine, previewLine) =
+        with(
+            LocalDensity.current
+        ) { nameStyle.lineHeight.toDp() to PREVIEW_LINE_HEIGHT.toDp() }
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LINE_GAP)) {
             RoomName(room, sharedScope, Modifier.fillMaxWidth())
-            // A shade tighter than body text, so three lines stay close to two in height.
-            val body = MaterialTheme.typography.bodyMedium
-            PreviewText(room, lines = 2, body.copy(lineHeight = PREVIEW_LINE_HEIGHT), Modifier.fillMaxWidth())
+            PreviewText(room, lines = 2, previewStyle, Modifier.fillMaxWidth())
         }
-        Column(
-            modifier = Modifier.fillMaxHeight(),
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = time,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (unread) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = if (unread) FontWeight.Bold else FontWeight.Normal,
-                maxLines = 1,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Badges(room)
+        // Each on the line beside it: the time with the name, the badge with the preview's first
+        // line, the marks with its second. A slot is that line's height, its content centred in it.
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(LINE_GAP)) {
+            LineSlot(nameLine) { RowTime(time, unread) }
+            Column(horizontalAlignment = Alignment.End) {
+                LineSlot(previewLine) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Badges(room)
+                    }
+                }
+                LineSlot(previewLine) { Marks(room) }
             }
-            // Holds its line even empty, so the badge stays on the middle one.
-            Box(Modifier.heightIn(min = markSize()), contentAlignment = Alignment.CenterEnd) { Marks(room) }
         }
+    }
+}
+
+/** A text line's height; what's in it is centred on the line, and may overhang it (a badge is taller than 18 sp). */
+@Composable
+private fun LineSlot(
+    height: Dp,
+    content: @Composable () -> Unit,
+) {
+    Box(Modifier.height(height), contentAlignment = Alignment.CenterEnd) {
+        Box(Modifier.wrapContentHeight(unbounded = true)) { content() }
     }
 }
 
@@ -281,41 +279,9 @@ private fun markSize(): Dp =
             .toDp()
     }
 
-/** The widest [ListTimestamps] text in [style] (bold, as unread rows draw it), worked out once per look. */
-@Composable
-private fun rememberTimestampSlot(
-    is24Hour: Boolean,
-    style: TextStyle,
-): Dp {
-    val density = LocalDensity.current
-    val locale = LocalConfiguration.current.locales[0]
-    val measurer = rememberTextMeasurer(cacheSize = 0)
-    val key = SlotKey(locale, is24Hour, style, density.density, density.fontScale)
-    return remember(key) {
-        slots.getOrPut(key) {
-            val bold = style.copy(fontWeight = FontWeight.Bold)
-            val widest =
-                ListTimestamps.samples(locale, is24Hour).maxOfOrNull {
-                    measurer.measure(it, bold, maxLines = 1, softWrap = false).size.width
-                } ?: 0
-            with(density) { widest.toDp() }
-        }
-    }
-}
-
-private data class SlotKey(
-    val locale: Locale,
-    val is24Hour: Boolean,
-    val style: TextStyle,
-    val density: Float,
-    val fontScale: Float,
-)
-
-/** Shared by every row: each one entering the list would otherwise measure some twenty strings. */
-private val slots = ConcurrentHashMap<SlotKey, Dp>()
-
 private val PREVIEW_LINE_HEIGHT = 18.sp
 private val MARK_GAP = 4.dp
+private val LINE_GAP = 2.dp
 
 /** A call going on: its icon, breathing, beside the unread badge (the preview stays the room's last message). */
 @Composable
