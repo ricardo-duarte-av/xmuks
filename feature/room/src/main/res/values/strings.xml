@@ -231,6 +231,7 @@
     <string name="gallery_audio">Audio</string>
     <string name="gallery_files">Files</string>
     <string name="gallery_empty">No media in this room</string>
+    <string name="gallery_retry">Retry</string>
     <!-- A replied-to event without text: what it was, under its sender's name. -->
     <string name="reply_joined">Joined</string>
     <string name="reply_left">Left</string>

@@ -34,6 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -229,17 +230,22 @@ private fun GalleryGrid(
         }
     }
     // Keyed on loading too: a run that ends with the end still in view (a long stretch of plain
-    // chat brought nothing to scroll) must start the next one; an error waits for the user.
+    // chat brought nothing to scroll) must start the next one; an error waits for Retry.
     val idle = !state.loading && !state.done && state.error == null
     LaunchedEffect(nearEnd, state.items.size, state.filter, idle) { if (nearEnd && idle) loadMore() }
     val shown = state.shown
     if (shown.isEmpty() && !state.loading) {
         Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-            Text(
-                state.error ?: stringResource(R.string.gallery_empty),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
+            val error = state.error
+            if (error != null) {
+                GalleryError(error, loadMore)
+            } else {
+                Text(
+                    stringResource(R.string.gallery_empty),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
         return
     }
@@ -263,7 +269,29 @@ private fun GalleryGrid(
                     CircularProgressIndicator()
                 }
             }
+        } else if (state.error != null) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                    GalleryError(state.error, loadMore)
+                }
+            }
         }
+    }
+}
+
+/** Why a page didn't come, and a button to ask for it again (paging never retries on its own). */
+@Composable
+private fun GalleryError(
+    error: String,
+    onRetry: () -> Unit,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            error,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        TextButton(onClick = onRetry) { Text(stringResource(R.string.gallery_retry)) }
     }
 }
 
