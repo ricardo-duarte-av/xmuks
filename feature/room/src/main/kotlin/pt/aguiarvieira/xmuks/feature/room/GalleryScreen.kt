@@ -228,7 +228,10 @@ private fun GalleryGrid(
             last >= grid.layoutInfo.totalItemsCount - NEAR_END
         }
     }
-    LaunchedEffect(nearEnd, state.items.size, state.filter) { if (nearEnd && !state.done) loadMore() }
+    // Keyed on loading too: a run that ends with the end still in view (a long stretch of plain
+    // chat brought nothing to scroll) must start the next one; an error waits for the user.
+    val idle = !state.loading && !state.done && state.error == null
+    LaunchedEffect(nearEnd, state.items.size, state.filter, idle) { if (nearEnd && idle) loadMore() }
     val shown = state.shown
     if (shown.isEmpty() && !state.loading) {
         Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
