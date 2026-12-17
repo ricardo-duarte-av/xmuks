@@ -54,7 +54,9 @@ class RoomGallery(
         return exec.exec("paginate", params, ExecMode.Read).toResult().mapCatching { data ->
             val page = GomuksJson.decodeFromJsonElement(PaginationResponse.serializer(), data)
             val names = names(roomId)
-            val oldest = page.events.mapNotNull { it.timelineRowId.takeIf { id -> id > 0 } }.minOrNull()
+            // Older history gomuks fetched from the homeserver gets negative row IDs, below every
+            // other; only 0 means "none".
+            val oldest = page.events.mapNotNull { it.timelineRowId.takeIf { id -> id != 0L } }.minOrNull()
             GalleryPage(
                 items =
                     page.events
