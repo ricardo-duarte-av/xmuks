@@ -202,6 +202,7 @@ class TimelineItemBuilder(
             mentionsMe = event.sender != me && highlights(event, content, me),
             senderNetwork = senderNetworkOf(profile, perMessage, networks),
             softFailed = event.softFailed,
+            buttons = buttonsFor(event, content, me),
             bridgeDelivery =
                 if (event.sender != me) {
                     null
@@ -438,3 +439,10 @@ private fun highlights(
     content: JsonObject,
     me: String?,
 ) = event.unreadType and UNREAD_HIGHLIGHT != 0 || mentions(content, me)
+
+/** A message's buttons (MSC4604), from its latest [content]; a deleted message keeps none. */
+private fun buttonsFor(
+    event: Event,
+    content: JsonObject,
+    me: String?,
+): List<MessageButton> = if (event.redactedBy == null) buttonsOf(content, event.sender, me) else emptyList()

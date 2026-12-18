@@ -99,6 +99,9 @@ class RoomSession(
     /** Polls here: their votes, and starting, answering and ending them. */
     val polls = RoomPolls(roomId, exec, outbox, scope)
 
+    /** Pressing message buttons (MSC4604). */
+    val buttons = RoomButtons(roomId, outbox)
+
     val snapshot: Flow<TimelineSnapshot> =
         polls.withVotes(
             flow {

@@ -40,6 +40,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import pt.aguiarvieira.xmuks.core.data.timeline.Media
+import pt.aguiarvieira.xmuks.core.data.timeline.MessageButton
+import pt.aguiarvieira.xmuks.core.data.timeline.PressState
 import pt.aguiarvieira.xmuks.core.data.timeline.Reader
 import pt.aguiarvieira.xmuks.core.data.timeline.TimelineItem
 import pt.aguiarvieira.xmuks.core.designsystem.component.RoomAvatar
@@ -82,6 +84,10 @@ class TimelineActions(
     val callOngoing: Boolean = false,
     /** A message swiped sideways: answer it. Null where swiping doesn't reply. */
     val onSwipeReply: ((TimelineItem.Message) -> Unit)? = null,
+    /** A message's button (MSC4604) tapped. Null where buttons can't be pressed (a message's history). */
+    val onButton: ((TimelineItem.Message, MessageButton) -> Unit)? = null,
+    /** Our presses still on their way, by [pressKey]; read where the buttons are drawn. */
+    val buttonPresses: () -> Map<String, PressState> = { emptyMap() },
 )
 
 /** Briefly tints the row a jump landed on, so the eye finds it. */

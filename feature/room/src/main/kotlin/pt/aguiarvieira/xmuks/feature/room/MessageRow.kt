@@ -192,13 +192,15 @@ private fun BubbleRow(
             ReadReceipts(receipts, resolver, actions.openUser, gap)
         },
     ) {
-        Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
-            if (message.content.isBare()) {
-                message.reply?.let { reply -> BareReply(reply) { actions.jumpTo(reply.eventId) } }
-                Content(message, resolver, MaterialTheme.colorScheme.onSurface, open, actions)
-                Footer(message, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.padding(horizontal = 4.dp))
-            } else {
-                Bubble(message) { color -> BubbleContent(message, resolver, color, open, actions) }
+        WithButtons(message, resolver, actions) {
+            Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
+                if (message.content.isBare()) {
+                    message.reply?.let { reply -> BareReply(reply) { actions.jumpTo(reply.eventId) } }
+                    Content(message, resolver, MaterialTheme.colorScheme.onSurface, open, actions)
+                    Footer(message, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.padding(horizontal = 4.dp))
+                } else {
+                    Bubble(message) { color -> BubbleContent(message, resolver, color, open, actions) }
+                }
             }
         }
     }

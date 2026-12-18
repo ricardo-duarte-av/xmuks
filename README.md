@@ -34,6 +34,7 @@ while you're looking, and gets notifications through gomuks' push when you're no
 - Replies, threads, reactions, edits with their history, deletions, polls, pinned messages
 - Read receipts that move from message to message, typing, jump to the first unread
 - Per-message profiles (MSC4144) and room-specific names and avatars
+- Bot buttons under messages (MSC4604): links, copy, and bot commands, with a form for their parameters
 - Room widgets: open a room's widget pages right under its header
 
 **Writing**

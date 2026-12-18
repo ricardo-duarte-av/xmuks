@@ -277,6 +277,9 @@ class RoomViewModel
 
         val polls = pollActions(viewModelScope, session.polls)
 
+        /** Message buttons (MSC4604): pressing them, and the presses on their way. */
+        val buttons = ButtonPresses(viewModelScope, session.buttons, WHILE_VISIBLE)
+
         /** Reacting, stickers, recent emoji and pack subscriptions. */
         val emoji =
             EmojiActions(

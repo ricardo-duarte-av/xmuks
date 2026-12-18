@@ -109,6 +109,25 @@ object CommandParser {
         return Triple(out.toString(), rest.trimStart(), true)
     }
 
+    /**
+     * A parameter's value from its own field in a form (a button's command): null when [text]
+     * doesn't fit. Blank is the default for an optional parameter, and fits a required one only
+     * when it has a default. Arrays take comma-separated items.
+     */
+    fun fieldValue(
+        param: BotCommand.Parameter,
+        text: String,
+    ): JsonElement? {
+        if (text.isBlank()) return if (param.optional || param.defaultValue != null) param.default() else null
+        val schema = param.schema
+        if (schema is Schema.Array) {
+            val items = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+            val values = items.map { toArgument(schema.items, it) ?: return null }
+            return JsonArray(values)
+        }
+        return toArgument(schema, if (schema.allows("string")) text else text.trim())
+    }
+
     internal fun toArgument(
         schema: Schema,
         value: String?,

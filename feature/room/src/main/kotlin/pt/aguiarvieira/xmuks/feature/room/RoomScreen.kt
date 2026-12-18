@@ -185,6 +185,7 @@ fun RoomRoute(
     val pinBarShown by viewModel.pins.barShown.collectAsStateWithLifecycle()
     val widgets by viewModel.widgets.collectAsStateWithLifecycle()
     val refusal by viewModel.refusal.value.collectAsStateWithLifecycle()
+    val buttonPresses by viewModel.buttons.presses.collectAsStateWithLifecycle()
     val resolver =
         remember(viewModel) { MediaResolver(viewModel.media::avatar, viewModel.media::media, viewModel.mediaImages) }
     val androidContext = LocalContext.current
@@ -343,6 +344,7 @@ fun RoomRoute(
                     onSendVoice = viewModel.attach::sendVoice,
                     onSendLocation = viewModel::sendLocation,
                     polls = viewModel.polls,
+                    buttons = ButtonActions(buttonPresses, viewModel.buttons::press),
                     mentions =
                         MentionHintsUi(
                             mentionHints,
@@ -420,6 +422,8 @@ class ComposerActions(
     val onSendVoice: (java.io.File) -> Unit = {},
     val onSendLocation: (PickedLocation) -> Unit = {},
     val polls: PollActions = PollActions(),
+    /** Message buttons (MSC4604): our presses on their way, and pressing. */
+    val buttons: ButtonActions = ButtonActions(),
     val linkPreviews: LinkPreviewsUi = LinkPreviewsUi(),
     /** The draft says @room: whether that pings everyone. */
     val roomPing: RoomPingUi = RoomPingUi(),
@@ -580,9 +584,23 @@ fun RoomScreen(
     val list by rememberUpdatedState(if (context != null) contextList else liveList)
     val showContext by rememberUpdatedState(onShowContext)
     val currentComposer by rememberUpdatedState(composer)
+    val buttonPrompt = remember { ButtonPromptState() }
+    val androidContext = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     val actions =
         remember(onOpenMedia, onOpenUser, onOpenRoom, player, onSaveMedia, onOpenThread, onCall, call != null) {
             TimelineActions(
+                onButton = { message, button ->
+                    tapButton(
+                        ButtonTap(message, button),
+                        currentComposer,
+                        toast = { Toast.makeText(androidContext, it, Toast.LENGTH_LONG).show() },
+                        openMatrixLink = uriHandler::openUri,
+                        prompt = { buttonPrompt.tap = it },
+                    )
+                },
+                // Read where the buttons are drawn, so they follow presses as they go out.
+                buttonPresses = { currentComposer.buttons.presses },
                 onSwipeReply = { currentComposer.replyOrSayWhy(it) },
                 joinCall = onCall,
                 callOngoing = call != null,
@@ -626,6 +644,7 @@ fun RoomScreen(
         overlays.pinsShown = true
     }
     WidgetsOverlays(widgetsState)
+    ButtonDialogs(buttonPrompt, composer.buttons.onPress)
     RoomOverlays(
         overlays,
         composer,

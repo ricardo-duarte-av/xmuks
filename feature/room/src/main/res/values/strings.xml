@@ -373,4 +373,17 @@
     <string name="gif_choice_text">As a GIF, it plays in a message. As a sticker, it shows on its own, as stickers do.</string>
     <string name="gif_choice_gif">As a GIF</string>
     <string name="gif_choice_sticker">As a sticker</string>
+    <!-- Message buttons (MSC4604) -->
+    <string name="button_turned_off">This button is turned off</string>
+    <string name="button_unsupported">xmuks can\'t do what this button does yet</string>
+    <string name="button_not_for_you">These buttons are for someone else</string>
+    <string name="button_press_failed">Didn\'t go out: tap to try again</string>
+    <string name="button_link_title">Open this link?</string>
+    <string name="button_link_open">Open</string>
+    <string name="button_copy_title">Copy to clipboard?</string>
+    <string name="button_copy">Copy</string>
+    <string name="button_copied">Copied</string>
+    <string name="button_command_to">Sent to %1$s</string>
+    <string name="button_command_send">Send</string>
+    <string name="button_parameter_invalid">Not a valid value</string>
 </resources>

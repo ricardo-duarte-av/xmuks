@@ -75,6 +75,8 @@ sealed interface TimelineItem {
         val senderNetwork: SenderNetwork? = null,
         /** The server soft-failed it (see [softFailed]). */
         val softFailed: Boolean = false,
+        /** Buttons under it (MSC4604), from its latest version. */
+        val buttons: List<MessageButton> = emptyList(),
     ) : TimelineItem {
         /** The label as plain text ("profile via sender", or the sender's name). */
         val senderName: String get() = label.text
