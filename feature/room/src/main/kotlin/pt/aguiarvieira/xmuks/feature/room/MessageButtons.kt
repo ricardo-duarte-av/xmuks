@@ -72,7 +72,6 @@ import pt.aguiarvieira.xmuks.core.data.timeline.PressState
 import pt.aguiarvieira.xmuks.core.data.timeline.TimelineItem
 import pt.aguiarvieira.xmuks.core.data.timeline.pressKey
 import pt.aguiarvieira.xmuks.core.data.timeline.rowsOf
-import pt.aguiarvieira.xmuks.core.designsystem.theme.statusColors
 
 /** Our button presses on their way, and pressing one. */
 class ButtonActions(
@@ -169,9 +168,11 @@ private fun ButtonRows(
 }
 
 /**
- * One button in its MSC4604 style: neutral outlined, primary filled, secondary tonal, success,
- * warning and danger tonal in green, amber and the error colour. Buttons we can't press (not
- * offered to us, turned off, an action we don't know) stay, dimmed: tapping one says why.
+ * One button in its MSC4604 style, kept to the theme's roles (no fixed greens or reds): emphasis
+ * says what it means. Primary and success are filled (the confirming action), secondary tonal,
+ * warning tonal in the tertiary accent, danger and unstyled outlined (the quiet way out). Buttons
+ * we can't press (not offered to us, turned off, an action we don't know) stay, dimmed: tapping one
+ * says why.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -187,14 +188,8 @@ private fun ButtonItem(
     val shapes = ButtonDefaults.shapes()
     val dimmed = modifier.alpha(if (usable || !enabled) 1f else DISABLED_ALPHA)
     val content: @Composable RowScope.() -> Unit = { ButtonContent(button, state, resolver) }
-    val colors = MaterialTheme.colorScheme
-    val status = statusColors()
     when (button.style) {
-        ButtonStyle.Neutral -> {
-            OutlinedButton(onClick = onClick, shapes = shapes, modifier = dimmed, enabled = enabled, content = content)
-        }
-
-        ButtonStyle.Primary -> {
+        ButtonStyle.Primary, ButtonStyle.Success -> {
             Button(onClick = onClick, shapes = shapes, modifier = dimmed, enabled = enabled, content = content)
         }
 
@@ -204,25 +199,28 @@ private fun ButtonItem(
                 shapes = shapes,
                 modifier = dimmed,
                 enabled = enabled,
-                content = content
+                content = content,
             )
         }
 
-        ButtonStyle.Success, ButtonStyle.Warning, ButtonStyle.Danger -> {
-            val (container, onContainer) =
-                when (button.style) {
-                    ButtonStyle.Success -> status.success.container to status.success.content
-                    ButtonStyle.Warning -> status.warning.container to status.warning.content
-                    else -> colors.errorContainer to colors.onErrorContainer
-                }
+        ButtonStyle.Warning -> {
+            val colors = MaterialTheme.colorScheme
             FilledTonalButton(
                 onClick = onClick,
                 shapes = shapes,
                 modifier = dimmed,
                 enabled = enabled,
-                colors = ButtonDefaults.filledTonalButtonColors(containerColor = container, contentColor = onContainer),
+                colors =
+                    ButtonDefaults.filledTonalButtonColors(
+                        containerColor = colors.tertiaryContainer,
+                        contentColor = colors.onTertiaryContainer,
+                    ),
                 content = content,
             )
+        }
+
+        ButtonStyle.Neutral, ButtonStyle.Danger -> {
+            OutlinedButton(onClick = onClick, shapes = shapes, modifier = dimmed, enabled = enabled, content = content)
         }
     }
 }
