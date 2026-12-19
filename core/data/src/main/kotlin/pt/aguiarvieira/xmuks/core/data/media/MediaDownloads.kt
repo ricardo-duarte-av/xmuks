@@ -46,6 +46,45 @@ class MediaDownloads(
     /** Where [media] downloads from: what [save] takes. */
     fun urlOf(media: Media): String? = urls.file(media)
 
+    /**
+     * What unencrypted [mxc] is, asked of gomuks without downloading it (a HEAD: its type, name and
+     * size), for a bare `mxc://` link that says nothing about itself. Null if it can't be had.
+     */
+    suspend fun probe(mxc: String): Media? =
+        withContext(io) {
+            val url = urls.media(mxc, encrypted = false) ?: return@withContext null
+            runCatching {
+                http
+                    .newCall(
+                        Request
+                            .Builder()
+                            .url(url)
+                            .head()
+                            .build()
+                    ).execute()
+                    .use { response ->
+                        if (!response.isSuccessful) return@use null
+                        Media(
+                            mxc = mxc,
+                            encrypted = false,
+                            mimeType =
+                                response
+                                    .header("Content-Type")
+                                    ?.substringBefore(';')
+                                    ?.trim()
+                                    ?.lowercase(),
+                            width = null,
+                            height = null,
+                            size = response.header("Content-Length")?.toLongOrNull(),
+                            blurhash = null,
+                            thumbnailMxc = null,
+                            thumbnailEncrypted = false,
+                            name = response.header("Content-Disposition")?.let(::dispositionName),
+                        )
+                    }
+            }.getOrNull()
+        }
+
     fun save(
         url: String,
         name: String,
@@ -82,4 +121,21 @@ class MediaDownloads(
     private companion object {
         const val RESULTS = 8
     }
+}
+
+/** The file name in a `Content-Disposition` header (`filename*=UTF-8''…` preferred, else `filename=`). */
+internal fun dispositionName(header: String): String? {
+    val params =
+        header
+            .split(';')
+            .drop(1)
+            .mapNotNull { part ->
+                val eq = part.indexOf('=')
+                if (eq < 0) null else part.substring(0, eq).trim().lowercase() to part.substring(eq + 1).trim()
+            }.toMap()
+    val extended =
+        params["filename*"]?.substringAfter("''", "")?.takeIf { it.isNotEmpty() }?.let {
+            runCatching { java.net.URLDecoder.decode(it.replace("+", "%2B"), "UTF-8") }.getOrNull()
+        }
+    return (extended ?: params["filename"]?.removeSurrounding("\""))?.takeIf { it.isNotBlank() }
 }

@@ -25,6 +25,26 @@ class HtmlParserTest {
     }
 
     @Test
+    fun `gomuks mxc links link to their mxc, not the media path`() {
+        val text =
+            para(
+                """Media <a class="hicli-mxc-url" target="_blank" data-mxc="mxc://codestorm.net/dHRi" """ +
+                    """href="_gomuks/media/codestorm.net/dHRi?encrypted=false">mxc://codestorm.net/dHRi</a> was flagged""",
+            )
+        assertEquals("Media mxc://codestorm.net/dHRi was flagged", text.text)
+        val link = text.getLinkAnnotations(0, text.length).single()
+        assertEquals("mxc://codestorm.net/dHRi", (link.item as LinkAnnotation.Url).url)
+        assertEquals("mxc://codestorm.net/dHRi", text.text.substring(link.start, link.end))
+    }
+
+    @Test
+    fun `plain text links web addresses and mxc URIs`() {
+        val text = linkify("see mxc://example.org:8448/AbC_1-2. and https://example.org/x, done", Color.Blue)
+        val urls = text.getLinkAnnotations(0, text.length).map { (it.item as LinkAnnotation.Url).url }
+        assertEquals(listOf("mxc://example.org:8448/AbC_1-2", "https://example.org/x"), urls)
+    }
+
+    @Test
     fun `mentions are pills, javascript links are not links`() {
         val text = para("""<a href="matrix:u/bob:x" class="hicli-matrix-uri hicli-matrix-uri-user">Bob</a> <a href="javascript:alert(1)">x</a>""")
         assertEquals(1, text.getLinkAnnotations(0, text.length).size)

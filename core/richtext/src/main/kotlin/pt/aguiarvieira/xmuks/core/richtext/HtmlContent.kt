@@ -87,7 +87,7 @@ fun HtmlContent(
     }
 }
 
-/** Plain text with web links made tappable. */
+/** Plain text with web links (and `mxc://` URIs, see [LocalMxcLinks]) made tappable. */
 @Composable
 fun PlainContent(
     body: String,
@@ -375,9 +375,14 @@ internal fun htmlColors(): HtmlColors {
 
 private fun headingScale(level: Int) = if (level <= 2) HEADING_LARGE else HEADING_SMALL
 
-private val URL = Regex("""https?://[^\s<>"']+[^\s<>"'.,;:!?)\]]""")
+/** Web links, and `mxc://` URIs (a server name, maybe a port or an IPv6 literal, then a media ID). */
+private val URL =
+    Regex(
+        """https?://[^\s<>"']+[^\s<>"'.,;:!?)\]]""" +
+            """|mxc://[A-Za-z0-9.\-:\[\]]*[A-Za-z0-9\]]/[A-Za-z0-9_\-]+""",
+    )
 
-private fun linkify(
+internal fun linkify(
     body: String,
     linkColor: Color,
 ): AnnotatedString =

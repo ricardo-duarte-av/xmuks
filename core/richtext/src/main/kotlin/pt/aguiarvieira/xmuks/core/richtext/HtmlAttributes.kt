@@ -40,6 +40,14 @@ internal fun toMxc(src: String): String? {
     return "mxc://$server/$id"
 }
 
+/** The `mxc://` URI a link points at: gomuks' `hicli-mxc-url` (its `data-mxc`), or a raw `mxc://` href. */
+internal fun mxcLink(el: Element): String? =
+    when {
+        el.hasClass("hicli-mxc-url") -> toMxc(el.attr("data-mxc")) ?: toMxc(el.attr("href"))
+        el.attr("href").startsWith("mxc://") -> el.attr("href")
+        else -> null
+    }
+
 internal fun parseColor(value: String): Color? {
     if (!value.matches(HEX_COLOR)) return null
     return Color(("FF" + value.removePrefix("#")).toLong(HEX_RADIX))

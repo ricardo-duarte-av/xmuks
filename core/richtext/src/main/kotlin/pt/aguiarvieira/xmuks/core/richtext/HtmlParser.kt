@@ -276,6 +276,7 @@ class HtmlParser(
 
     private fun AnnotatedString.Builder.appendLink(el: Element) {
         val href = el.attr("href")
+        val mxc = mxcLink(el)
         val mention = el.classNames().any { it.startsWith("hicli-matrix-uri") }
         if (mention) {
             // A pill, drawn behind the text (see [drawPills]); narrow no-break spaces inside its ends,
@@ -297,6 +298,11 @@ class HtmlParser(
         } else if (href.startsWith("http://") || href.startsWith("https://") || href.startsWith("mailto:")) {
             withStyle(SpanStyle(color = colors.link, textDecoration = TextDecoration.Underline)) {
                 withLink(LinkAnnotation.Url(href)) { children(el) }
+            }
+        } else if (mxc != null) {
+            // A bare `mxc://` URI in the text (gomuks wraps it as `hicli-mxc-url`): opens like media.
+            withStyle(SpanStyle(color = colors.link, textDecoration = TextDecoration.Underline)) {
+                withLink(LinkAnnotation.Url(mxc)) { children(el) }
             }
         } else {
             children(el)

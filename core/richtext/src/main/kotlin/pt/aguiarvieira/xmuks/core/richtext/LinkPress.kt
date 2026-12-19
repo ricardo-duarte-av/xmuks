@@ -4,6 +4,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -19,6 +20,12 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLayoutResult
 
+/**
+ * Opens an `mxc://` link from a message's text (the screen decides how, by what the media is).
+ * Null where there's nothing to open it with: the link is then left to the [LocalUriHandler].
+ */
+val LocalMxcLinks = staticCompositionLocalOf<((mxc: String) -> Unit)?> { null }
+
 /** What pressing a link does: a tap opens it, a hold copies it. */
 internal class LinkPress(
     val open: (String) -> Unit,
@@ -28,13 +35,16 @@ internal class LinkPress(
 @Composable
 internal fun rememberLinkPress(): LinkPress {
     val uriHandler = LocalUriHandler.current
+    val mxcLinks = LocalMxcLinks.current
 
     @Suppress("DEPRECATION") // The suspend Clipboard API needs ClipEntry plumbing for plain text.
     val clipboard = LocalClipboardManager.current
     val haptics = LocalHapticFeedback.current
-    return remember(uriHandler, clipboard, haptics) {
+    return remember(uriHandler, mxcLinks, clipboard, haptics) {
         LinkPress(
-            open = uriHandler::openUri,
+            open = { url ->
+                if (mxcLinks != null && url.startsWith("mxc://")) mxcLinks(url) else uriHandler.openUri(url)
+            },
             copy = {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 clipboard.setText(AnnotatedString(it))

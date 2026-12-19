@@ -104,6 +104,7 @@ import pt.aguiarvieira.xmuks.core.designsystem.component.ScreenCards
 import pt.aguiarvieira.xmuks.core.designsystem.component.ScreenHeader
 import pt.aguiarvieira.xmuks.core.designsystem.component.ViewerMedia
 import pt.aguiarvieira.xmuks.core.richtext.CodeTheme
+import pt.aguiarvieira.xmuks.core.richtext.LocalMxcLinks
 import pt.aguiarvieira.xmuks.core.richtext.LocalRichTextOptions
 import pt.aguiarvieira.xmuks.core.richtext.RichTextOptions
 import pt.aguiarvieira.xmuks.core.richtext.SafeUriHandler
@@ -220,8 +221,11 @@ fun RoomRoute(
     val codeTheme by produceState<CodeTheme?>(null, codeThemeName) {
         value = viewModel.codeThemes.css(codeThemeName)?.let(CodeTheme::parse)
     }
+    val saveMedia = rememberMediaSaver()
+    val mxcLinks = rememberMxcLinks(resolver, onOpenMedia, saveMedia)
     CompositionLocalProvider(
         LocalUriHandler provides uriHandler,
+        LocalMxcLinks provides mxcLinks,
         LocalRichTextOptions provides
             RichTextOptions(
                 inlineImages = prefs.get(Prefs.showInlineImages),
@@ -267,7 +271,7 @@ fun RoomRoute(
             callNotifyRoom = prefs.get(Prefs.callNotifyRoom),
             onCallNotifyRoom = viewModel.setCallNotifyRoom,
             player = viewModel.player,
-            onSaveMedia = rememberMediaSaver(),
+            onSaveMedia = saveMedia,
             onShareMessage = rememberMessageSharer(),
             onForwardMessage = onForward.takeUnless { preview },
             onOpenThread = if (threadRoot == null) onOpenThread else null,
