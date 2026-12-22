@@ -65,6 +65,60 @@ while you're looking, and gets notifications through gomuks' push when you're no
 - Rounded cards on a tinted ground, or flat bars edge to edge; rooms coloured from their avatars
 - Dynamic colour, light and dark themes, predictive back, shared-element transitions, a baseline profile
 
+## Matrix proposals (MSCs)
+
+The Matrix Spec Changes xmuks supports that aren't in the spec yet, some of them through gomuks. They work
+only with clients and servers that support them too. Those marked accepted are waiting to be written into
+the spec.
+
+**Messages**
+
+| MSC | What it's for |
+|---|---|
+| [MSC1767](https://github.com/matrix-org/matrix-spec-proposals/pull/1767) | Extensible events: audio details, and the text in polls and profiles (accepted) |
+| [MSC3245](https://github.com/matrix-org/matrix-spec-proposals/pull/3245) | Voice messages |
+| [MSC3246](https://github.com/matrix-org/matrix-spec-proposals/pull/3246) | Audio waveforms |
+| [MSC3381](https://github.com/matrix-org/matrix-spec-proposals/pull/3381) | Polls (accepted) |
+| [MSC3488](https://github.com/matrix-org/matrix-spec-proposals/pull/3488) | Locations |
+| [MSC4095](https://github.com/matrix-org/matrix-spec-proposals/pull/4095) | Bundled link previews (accepted) |
+| [MSC4144](https://github.com/matrix-org/matrix-spec-proposals/pull/4144) | Per-message profiles |
+| [MSC4193](https://github.com/matrix-org/matrix-spec-proposals/pull/4193) | Media spoilers |
+| [MSC4274](https://github.com/matrix-org/matrix-spec-proposals/pull/4274) | Media galleries: several files in one message |
+| [MSC4389](https://github.com/matrix-org/matrix-spec-proposals/pull/4389) | Image order within packs |
+| [MSC4391](https://github.com/matrix-org/matrix-spec-proposals/pull/4391) | Bot commands, with a form for their parameters |
+| [MSC4604](https://github.com/matrix-org/matrix-spec-proposals/pull/4604) | Buttons in messages |
+
+**People**
+
+| MSC | What it's for |
+|---|---|
+| [MSC4247](https://github.com/matrix-org/matrix-spec-proposals/pull/4247) | Pronouns |
+| [MSC4426](https://github.com/matrix-org/matrix-spec-proposals/pull/4426) | Status |
+| [MSC4427](https://github.com/matrix-org/matrix-spec-proposals/pull/4427) | Profile banner |
+| [MSC4440](https://github.com/matrix-org/matrix-spec-proposals/pull/4440) | Biography |
+| [MSC4441](https://github.com/matrix-org/matrix-spec-proposals/pull/4441) | Private notes about people |
+| [MSC4461](https://github.com/matrix-org/matrix-spec-proposals/pull/4461) | Stored per-message profiles, for every room or just one |
+| [MSC4529](https://github.com/matrix-org/matrix-spec-proposals/pull/4529) | Private names and pictures for people |
+
+**Rooms and spaces**
+
+| MSC | What it's for |
+|---|---|
+| [MSC2346](https://github.com/matrix-org/matrix-spec-proposals/pull/2346) | Bridge information: the network logos on bridged rooms |
+| [MSC2873](https://github.com/matrix-org/matrix-spec-proposals/pull/2873) | Telling widgets the app's theme and language |
+| [MSC3230](https://github.com/matrix-org/matrix-spec-proposals/pull/3230) | Order of top-level spaces |
+| [MSC4171](https://github.com/matrix-org/matrix-spec-proposals/pull/4171) | Service members |
+| [MSC4293](https://github.com/matrix-org/matrix-spec-proposals/pull/4293) | Hiding a person's messages when you ban them |
+
+**Calls**
+
+| MSC | What it's for |
+|---|---|
+| [MSC3401](https://github.com/matrix-org/matrix-spec-proposals/pull/3401) | Call membership, older form, for clients that still use it |
+| [MSC4075](https://github.com/matrix-org/matrix-spec-proposals/pull/4075) | Ringing and call notifications |
+| [MSC4195](https://github.com/matrix-org/matrix-spec-proposals/pull/4195) | LiveKit transport (accepted) |
+| [MSC4310](https://github.com/matrix-org/matrix-spec-proposals/pull/4310) | Declining a call |
+
 ## Screenshots
 
 ### Rooms and spaces
