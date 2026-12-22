@@ -131,9 +131,11 @@ internal fun RoomOverlays(
     onForward: ((String) -> Unit)? = null,
     /** A message's file or text to another app; null where it isn't offered. */
     onShare: ((TimelineItem.Message) -> Unit)? = null,
+    /** Translating a message in place, or going back to the original; null where it isn't offered. */
+    onTranslate: ((TimelineItem.Message) -> Unit)? = null,
 ) {
     state.menuFor?.let { message ->
-        MessageMenuFor(message, state, composer, onSaveMedia, onOpenThread, pins, onForward, onShare)
+        MessageMenuFor(message, state, composer, onSaveMedia, onOpenThread, pins, onForward, onShare, onTranslate)
     }
     PickerSheet(state, composer, resolver)
     state.deleting?.let { message -> DeleteFor(message, state, composer) }
@@ -452,10 +454,13 @@ private fun menuLimits(
     )
 }
 
-/** The long-press menu for [message], and what each of its items does. */
+/**
+ * The long-press menu for the message [shown], and what each of its items does: to the message as
+ * it was sent, translated or not (only copying takes the text on screen).
+ */
 @Composable
 private fun MessageMenuFor(
-    message: TimelineItem.Message,
+    shown: TimelineItem.Message,
     state: OverlayState,
     composer: ComposerActions,
     onSaveMedia: (Media) -> Unit,
@@ -463,13 +468,29 @@ private fun MessageMenuFor(
     pins: PinsUi,
     onForward: ((String) -> Unit)?,
     onShare: ((TimelineItem.Message) -> Unit)?,
+    onTranslate: ((TimelineItem.Message) -> Unit)?,
 ) {
+    val message = remember(shown) { shown.untranslated }
+    val translatable =
+        remember(message) {
+            message.content.words
+                ?.translatable()
+                ?.parts
+                ?.isNotEmpty() == true
+        }
     val onLimit = { limit: Limit ->
         state.menuFor = null
         composer.onLimit(limit)
     }
     MessageMenu(
-        message,
+        shown,
+        onTranslate =
+            onTranslate?.takeIf { translatable }?.let { translate ->
+                {
+                    translate(shown)
+                    state.menuFor = null
+                }
+            },
         limits = menuLimits(message, composer, onLimit),
         // Offered to all, dimmed for whoever may not ([MenuLimits.pin]).
         pinned = message.eventId in pins.pins.eventIds,

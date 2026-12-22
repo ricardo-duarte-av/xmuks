@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -33,7 +35,7 @@ import pt.aguiarvieira.xmuks.core.data.timeline.TimelineItem
 
 /**
  * What can be done with a message (long press): react, reply, edit (ours, once sent), thread,
- * pin, save, forward, share to another app, copy its text, delete (ours, or any where our power
+ * pin, translate, save, forward, share to another app, copy its text, delete (ours, or any where our power
  * level allows), view its source.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -71,18 +73,22 @@ internal fun MessageMenu(
     canDeleteOthers: Boolean = false,
     /** Its source, the event's JSON. */
     onSource: () -> Unit = {},
+    /** Translating it in place, or back to the original when it is; null when there's nothing to translate. */
+    onTranslate: (() -> Unit)? = null,
 ) {
     val sent = message.localId == null && message.eventId.startsWith("$")
     val text = (message.content as? MessageContent.Text)?.body
     val mayDelete = message.fromMe || canDeleteOthers
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.padding(bottom = 24.dp)) {
+        // Scrolls where it is taller than the screen (all of it on a small phone).
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             if (sent) QuickReactions(quickReactions, onReact, onMoreReactions, limits)
             if (sent) SentItems(message, onReply, onEdit, onReplace, onHistory, onReactions, limits)
             if (sent) ThreadAndPin(onThread, pinned, onPin, limits)
             if (sent && onEndPoll != null) {
                 Item(R.drawable.ic_poll, R.string.poll_end, limits.ending, limits.onLimit, onEndPoll)
             }
+            TranslateItem(translated = message.translation != null, onTranslate)
             FileItems(message, sent, onSave, onForward)
             if (onShare != null) Item(R.drawable.ic_share, R.string.share, onShare)
             CopyAndSource(text, sent, onSource, onDismiss)
@@ -112,6 +118,16 @@ private fun CopyAndSource(
         }
     }
     if (sent) Item(R.drawable.ic_code, R.string.view_source, onSource)
+}
+
+/** Translating its text or caption in place; the original again once it is. */
+@Composable
+private fun TranslateItem(
+    translated: Boolean,
+    onTranslate: (() -> Unit)?,
+) {
+    if (onTranslate == null) return
+    Item(R.drawable.ic_translate, if (translated) R.string.show_original else R.string.translate, onTranslate)
 }
 
 /** Saving its file, and forwarding it once sent, as each is possible. */

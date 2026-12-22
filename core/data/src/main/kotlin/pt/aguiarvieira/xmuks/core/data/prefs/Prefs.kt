@@ -123,6 +123,18 @@ object Prefs {
      */
     val skinTone = Pref.Choice("xmuks_skin_tone", "yellow", DEVICE_GLOBAL, listOf("yellow") + skinTones)
 
+    /** [translateTo]: whatever language the phone is in. */
+    const val DEVICE_LANGUAGE = "device"
+
+    /** The language messages are translated to: the phone's, or one of those ML Kit translates. */
+    val translateTo =
+        Pref.Choice(
+            "xmuks_translate_to",
+            DEVICE_LANGUAGE,
+            DEVICE_GLOBAL,
+            listOf(DEVICE_LANGUAGE) + TRANSLATED_LANGUAGES
+        )
+
     /** Every preference, in gomuks' order (its settings screen's). */
     val all: List<Pref<*>> =
         listOf(
@@ -159,6 +171,13 @@ object Prefs {
             lowBandwidth,
         )
 }
+
+/** ML Kit's languages, by its codes. */
+private val TRANSLATED_LANGUAGES =
+    """
+        af ar be bg bn ca cs cy da de el en eo es et fa fi fr ga gl gu he hi hr ht hu id is it ja
+        ka kn ko lt lv mk mr ms mt nl no pl pt ro ru sk sl sq sv sw ta te th tl tr uk ur vi zh
+    """.trim().split(Regex("\\s+"))
 
 /** Chroma's styles, as gomuks lists them ("auto" follows the theme). */
 private val CODE_BLOCK_THEMES =

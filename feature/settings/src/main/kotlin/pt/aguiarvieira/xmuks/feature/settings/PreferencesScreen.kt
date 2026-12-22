@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pt.aguiarvieira.xmuks.core.data.prefs.Pref
 import pt.aguiarvieira.xmuks.core.data.prefs.PrefLayers
 import pt.aguiarvieira.xmuks.core.data.prefs.PrefScope
+import pt.aguiarvieira.xmuks.core.data.prefs.Prefs
 import pt.aguiarvieira.xmuks.core.designsystem.component.ScreenBody
 import pt.aguiarvieira.xmuks.core.designsystem.component.ScreenCard
 import pt.aguiarvieira.xmuks.core.designsystem.component.ScreenCards
@@ -182,6 +183,8 @@ internal fun PrefList(
     notes: Map<String, String> = emptyMap(),
     /** A line above the list: whose settings these are. */
     header: String? = null,
+    /** What goes right under the translation language: the downloaded ones. */
+    downloadedLanguages: @Composable () -> Unit = {},
 ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
         if (header != null) {
@@ -198,6 +201,7 @@ internal fun PrefList(
             stickyHeader(key = section.name, contentType = "heading") { SectionTitle(section.title) }
             items(entries, key = { it.pref.key }, contentType = { it.pref::class }) { entry ->
                 PrefRow(entry, layers, scope, edits, plain, notes[entry.pref.key])
+                if (entry.pref.key == Prefs.translateTo.key) downloadedLanguages()
             }
         }
     }

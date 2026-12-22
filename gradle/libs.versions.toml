@@ -61,6 +61,9 @@ coil = "3.6.3"
 reorderable = "3.1.0"
 jsoup = "1.23.2"
 jlatexmath = "0.2.0"
+# On-device message translation.
+mlkitTranslate = "17.0.3"
+mlkitLanguageId = "17.0.6"
 # MatrixRTC calls: LiveKit SFU client (bundles webrtc-sdk) and Jetpack Telecom.
 livekit = "2.29.0"
 coreTelecom = "1.1.0-rc01"
@@ -158,6 +161,8 @@ coil-gif = { group = "io.coil-kt.coil3", name = "coil-gif", version.ref = "coil"
 coil-svg = { group = "io.coil-kt.coil3", name = "coil-svg", version.ref = "coil" }
 jsoup = { group = "org.jsoup", name = "jsoup", version.ref = "jsoup" }
 jlatexmath-android = { group = "ru.noties", name = "jlatexmath-android", version.ref = "jlatexmath" }
+mlkit-translate = { group = "com.google.mlkit", name = "translate", version.ref = "mlkitTranslate" }
+mlkit-language-id = { group = "com.google.mlkit", name = "language-id", version.ref = "mlkitLanguageId" }
 livekit-android = { group = "io.livekit", name = "livekit-android", version.ref = "livekit" }
 androidx-core-telecom = { group = "androidx.core", name = "core-telecom", version.ref = "coreTelecom" }
 coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }

@@ -12,6 +12,7 @@ internal enum class Section(
     Sending(R.string.section_sending),
     Timeline(R.string.section_timeline),
     Media(R.string.section_media),
+    Translation(R.string.section_translation),
     RoomList(R.string.section_room_list),
     Appearance(R.string.section_appearance),
     Notifications(R.string.section_notifications),
@@ -40,6 +41,7 @@ internal class PrefEntry(
 internal val CHOICE_LABELS: Map<String?, Int> =
     mapOf(
         "default" to R.string.choice_default,
+        Prefs.DEVICE_LANGUAGE to R.string.choice_device_language,
         "auto" to R.string.choice_call_auto,
         "legacy" to R.string.choice_call_legacy,
         "sticky" to R.string.choice_call_sticky,
@@ -166,6 +168,12 @@ internal val ENTRIES: List<PrefEntry> =
             R.string.pref_show_room_emoji_packs,
             R.string.pref_show_room_emoji_packs_desc,
             Section.Media
+        ),
+        PrefEntry(
+            Prefs.translateTo,
+            R.string.pref_translate_to,
+            R.string.pref_translate_to_desc,
+            Section.Translation,
         ),
         PrefEntry(
             Prefs.roomListPreview,

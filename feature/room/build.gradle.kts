@@ -8,6 +8,7 @@ android {
 
 dependencies {
     implementation(projects.core.data)
+    implementation(projects.core.translate)
     implementation(projects.core.richtext)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.media3.exoplayer)

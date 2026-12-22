@@ -29,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,6 +44,8 @@ import androidx.core.content.ContextCompat
 import pt.aguiarvieira.xmuks.core.data.prefs.Pref
 import pt.aguiarvieira.xmuks.core.data.prefs.PrefLayers
 import pt.aguiarvieira.xmuks.core.data.prefs.PrefScope
+import pt.aguiarvieira.xmuks.core.data.prefs.Prefs
+import pt.aguiarvieira.xmuks.core.translate.MessageTranslator
 
 /**
  * One preference: what it does, its value (a switch, or the chosen value), where that value comes
@@ -89,11 +92,7 @@ internal fun PrefRow(
                         Icon(painterResource(R.drawable.ic_reset), stringResource(R.string.reset))
                     }
                 }
-                when (pref) {
-                    is Pref.Bool -> Switch(layers.get(pref), onCheckedChange = { setBool(pref, it) })
-                    is Pref.Number -> Text(layers.get(pref).toString(), style = MaterialTheme.typography.labelLarge)
-                    is Pref.Choice -> Text(choiceLabel(layers.get(pref)), style = MaterialTheme.typography.labelLarge)
-                }
+                PrefValue(pref, layers, setBool)
             }
         },
         // The switch (or value) sits in the middle of the whole block, title and explanation together.
@@ -112,8 +111,23 @@ internal fun PrefRow(
             )
         }
         (pref as? Pref.Choice)?.let {
-            ChoiceDialog(entry.title, it.values, layers.get(it), { v -> edits.setChoice(it, scope, v) }, close)
+            ChoiceDialog(entry.title, it, layers.get(it), { v -> edits.setChoice(it, scope, v) }, close)
         }
+    }
+}
+
+/** The value a preference has: a switch, or the value itself. */
+@Composable
+private fun PrefValue(
+    pref: Pref<*>,
+    layers: PrefLayers,
+    setBool: (Pref.Bool, Boolean) -> Unit,
+) {
+    val style = MaterialTheme.typography.labelLarge
+    when (pref) {
+        is Pref.Bool -> Switch(layers.get(pref), onCheckedChange = { setBool(pref, it) })
+        is Pref.Number -> Text(layers.get(pref).toString(), style = style)
+        is Pref.Choice -> Text(choiceLabel(pref, layers.get(pref)), style = style)
     }
 }
 
@@ -174,16 +188,35 @@ private fun Details(
 }
 
 @Composable
-private fun choiceLabel(value: String?): String = CHOICE_LABELS[value]?.let { stringResource(it) } ?: value.orEmpty()
+private fun choiceLabel(
+    pref: Pref.Choice,
+    value: String?,
+): String {
+    val label = CHOICE_LABELS[value]
+    return when {
+        label != null -> stringResource(label)
+        pref.key == Prefs.translateTo.key -> MessageTranslator.nameOf(value.orEmpty())
+        else -> value.orEmpty()
+    }
+}
+
+/** The choices in the order to list them: languages by name (the phone's own first), others as they come. */
+private fun choicesOf(pref: Pref.Choice): List<String?> =
+    if (pref.key == Prefs.translateTo.key) {
+        pref.values.sortedBy { if (it == pref.default) "" else MessageTranslator.nameOf(it.orEmpty()) }
+    } else {
+        pref.values
+    }
 
 @Composable
 private fun ChoiceDialog(
     title: Int,
-    values: List<String?>,
+    pref: Pref.Choice,
     current: String?,
     onChoose: (String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val values = remember(pref) { choicesOf(pref) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(title)) },
@@ -201,7 +234,7 @@ private fun ChoiceDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(selected = value == current, onClick = null)
-                        Text(choiceLabel(value), Modifier.padding(start = 8.dp))
+                        Text(choiceLabel(pref, value), Modifier.padding(start = 8.dp))
                     }
                 }
             }

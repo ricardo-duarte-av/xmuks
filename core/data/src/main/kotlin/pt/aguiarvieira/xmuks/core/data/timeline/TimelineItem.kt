@@ -77,6 +77,8 @@ sealed interface TimelineItem {
         val softFailed: Boolean = false,
         /** Buttons under it (MSC4604), from its latest version. */
         val buttons: List<MessageButton> = emptyList(),
+        /** Being shown translated (on this screen only); null as it was sent. */
+        val translation: Translation? = null,
     ) : TimelineItem {
         /** The label as plain text ("profile via sender", or the sender's name). */
         val senderName: String get() = label.text
@@ -284,6 +286,16 @@ sealed interface MessageContent {
         val type: String,
         val body: String?,
     ) : MessageContent
+}
+
+/** Where translating a message for the screen stands. */
+sealed interface Translation {
+    data object Working : Translation
+
+    /** The message's content is the translation; [original] is what was sent. */
+    data class Done(
+        val original: MessageContent,
+    ) : Translation
 }
 
 enum class TextKind { Text, Notice, Emote }

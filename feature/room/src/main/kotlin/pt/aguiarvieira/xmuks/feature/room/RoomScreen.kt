@@ -223,6 +223,7 @@ fun RoomRoute(
     }
     val saveMedia = rememberMediaSaver()
     val mxcLinks = rememberMxcLinks(resolver, onOpenMedia, saveMedia)
+    val translations = rememberTranslations()
     CompositionLocalProvider(
         LocalUriHandler provides uriHandler,
         LocalMxcLinks provides mxcLinks,
@@ -271,6 +272,7 @@ fun RoomRoute(
             callNotifyRoom = prefs.get(Prefs.callNotifyRoom),
             onCallNotifyRoom = viewModel.setCallNotifyRoom,
             player = viewModel.player,
+            translations = translations,
             onSaveMedia = saveMedia,
             onShareMessage = rememberMessageSharer(),
             onForwardMessage = onForward.takeUnless { preview },
@@ -570,6 +572,8 @@ fun RoomScreen(
     account: SendingAccount? = null,
     /** Set in a preview: opening the room for real, from the bar that stands in for the composer. */
     onOpenFully: (() -> Unit)? = null,
+    /** Messages translated in place. */
+    translations: TranslationsUi = TranslationsUi.None,
 ) {
     val scope = rememberCoroutineScope()
     val overlays = remember { OverlayState() }
@@ -592,11 +596,22 @@ fun RoomScreen(
     val androidContext = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val actions =
-        remember(onOpenMedia, onOpenUser, onOpenRoom, player, onSaveMedia, onOpenThread, onCall, call != null) {
+        remember(
+            onOpenMedia,
+            onOpenUser,
+            onOpenRoom,
+            player,
+            onSaveMedia,
+            onOpenThread,
+            onCall,
+            call != null,
+            translations
+        ) {
             TimelineActions(
+                shown = translations.shown,
                 onButton = { message, button ->
                     tapButton(
-                        ButtonTap(message, button),
+                        ButtonTap(message.untranslated, button),
                         currentComposer,
                         toast = { Toast.makeText(androidContext, it, Toast.LENGTH_LONG).show() },
                         openMatrixLink = uriHandler::openUri,
@@ -605,7 +620,7 @@ fun RoomScreen(
                 },
                 // Read where the buttons are drawn, so they follow presses as they go out.
                 buttonPresses = { currentComposer.buttons.presses },
-                onSwipeReply = { currentComposer.replyOrSayWhy(it) },
+                onSwipeReply = { currentComposer.replyOrSayWhy(it.untranslated) },
                 joinCall = onCall,
                 callOngoing = call != null,
                 saveMedia = onSaveMedia,
@@ -659,6 +674,7 @@ fun RoomScreen(
         pins,
         onForwardMessage,
         onShareMessage,
+        translations.onToggle,
     )
     composer.features?.takeIf { limitsShown }?.let { features ->
         NetworkLimitsSheet(features, composer.network) { limitsShown = false }
@@ -1053,7 +1069,7 @@ private fun TimelineList(
             // Soft-failed: shown (the server's admin let it through), but faded.
             val row = Modifier.animateItem().then(if (item.softFailed) Modifier.alpha(SOFT_FAILED_ALPHA) else Modifier)
             when (item) {
-                is TimelineItem.Message -> MessageRow(item, resolver, actions, row, lit)
+                is TimelineItem.Message -> MessageRow(actions.shown(item), resolver, actions, row, lit)
                 is TimelineItem.StateChange -> StateChangeRow(item, resolver, actions, row, lit)
                 is TimelineItem.Hidden -> HiddenRow(item, resolver, actions, row)
                 is TimelineItem.DaySeparator -> DayRow(item.day, Modifier.animateItem())

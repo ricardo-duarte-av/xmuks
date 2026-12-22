@@ -126,4 +126,10 @@
     <string name="settings_per_account_shown">These settings are for the account shown, on this device only. Each account has its own.</string>
     <string name="pref_hide_service_receipts">Hide service members\' read receipts</string>
     <string name="pref_hide_service_receipts_desc">Read receipts of a room\'s service members, such as a bridge\'s bot, aren\'t shown in the timeline</string>
+    <string name="section_translation">Translation</string>
+    <string name="pref_translate_to">Translate messages to</string>
+    <string name="pref_translate_to_desc">Long-press a message to translate it, on this phone. Each language is a download of about 30 MB, and you\'re asked first</string>
+    <string name="choice_device_language">Phone\'s language</string>
+    <string name="language_downloaded">Downloaded, about 30 MB</string>
+    <string name="remove">Remove</string>
 </resources>

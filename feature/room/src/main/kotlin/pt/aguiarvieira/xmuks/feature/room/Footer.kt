@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import pt.aguiarvieira.xmuks.core.data.timeline.BridgeDelivery
 import pt.aguiarvieira.xmuks.core.data.timeline.SendState
 import pt.aguiarvieira.xmuks.core.data.timeline.TimelineItem
+import pt.aguiarvieira.xmuks.core.data.timeline.Translation
 import java.text.DateFormat
 import java.util.Date
 
@@ -64,6 +65,10 @@ internal fun Footer(
             )
         }
         if (message.softFailed) SoftFailedTag()
+        message.translation?.let {
+            val label = if (it == Translation.Working) R.string.translating else R.string.translated_by
+            Text(stringResource(label), color = color, style = MaterialTheme.typography.labelSmall)
+        }
         if (message.edited) {
             Text(
                 stringResource(R.string.edited),

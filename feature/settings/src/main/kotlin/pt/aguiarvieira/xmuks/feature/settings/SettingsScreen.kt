@@ -57,7 +57,9 @@ fun SettingsRoute(
     val contacts by viewModel.contactsStatus.collectAsStateWithLifecycle()
     val notes = contacts?.let { mapOf(Prefs.syncContacts.key to contactsNote(it)) }.orEmpty()
     val account by viewModel.account.collectAsStateWithLifecycle()
-    SettingsScreen(layers ?: PrefLayers.EMPTY, edits, error, viewModel::errorShown, onBack, modifier, notes, account)
+    SettingsScreen(layers ?: PrefLayers.EMPTY, edits, error, viewModel::errorShown, onBack, modifier, notes, account) {
+        DownloadedLanguages()
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -73,6 +75,8 @@ fun SettingsScreen(
     notes: Map<String, String> = emptyMap(),
     /** The Matrix user whose settings these are (each account has its own); null before it's known. */
     account: String? = null,
+    /** The languages downloaded for translating, under the setting for it. */
+    downloadedLanguages: @Composable () -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
     val failed = error?.let { stringResource(R.string.action_failed, it) }
@@ -119,6 +123,7 @@ fun SettingsScreen(
                 plain = true,
                 notes = notes,
                 header = whose,
+                downloadedLanguages = downloadedLanguages,
             )
         }
     }

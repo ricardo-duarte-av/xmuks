@@ -386,4 +386,17 @@
     <string name="button_command_to">Sent to %1$s</string>
     <string name="button_command_send">Send</string>
     <string name="button_parameter_invalid">Not a valid value</string>
+    <string name="translate">Translate</string>
+    <string name="show_original">Show original</string>
+    <string name="translating">Translating…</string>
+    <string name="translated_by">Translated by Google</string>
+    <string name="translate_unknown">Couldn\'t tell what language this is in</string>
+    <string name="translate_already">This is already in %1$s</string>
+    <string name="translate_failed">Couldn\'t translate: %1$s</string>
+    <string name="translate_download_title">Download %1$s?</string>
+    <plurals name="translate_download">
+        <item quantity="one">Translating this needs a language that isn\'t on this phone yet: about %1$d MB, downloaded once. Messages are translated on the phone, never sent anywhere. Google gets usage data, such as the languages used and the phone\'s model.</item>
+        <item quantity="other">Translating this needs languages that aren\'t on this phone yet: about %1$d MB, downloaded once. Messages are translated on the phone, never sent anywhere. Google gets usage data, such as the languages used and the phone\'s model.</item>
+    </plurals>
+    <string name="translate_download_action">Download</string>
 </resources>

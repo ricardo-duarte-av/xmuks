@@ -90,6 +90,8 @@ class TimelineActions(
     val onButton: ((TimelineItem.Message, MessageButton) -> Unit)? = null,
     /** Our presses still on their way, by [pressKey]; read where the buttons are drawn. */
     val buttonPresses: () -> Map<String, PressState> = { emptyMap() },
+    /** A message as it's to be shown (translated, if it was asked to be); read where it's drawn. */
+    val shown: (TimelineItem.Message) -> TimelineItem.Message = { it },
 )
 
 /**
