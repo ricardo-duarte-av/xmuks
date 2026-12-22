@@ -3,7 +3,6 @@ package pt.aguiarvieira.xmuks.feature.room
 import android.text.format.DateUtils
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,12 +30,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import pt.aguiarvieira.xmuks.core.data.timeline.Media
@@ -90,15 +92,27 @@ class TimelineActions(
     val buttonPresses: () -> Map<String, PressState> = { emptyMap() },
 )
 
-/** Briefly tints the row a jump landed on, so the eye finds it. */
+/**
+ * Briefly tints the row a jump landed on, so the eye finds it. [below] draws the tint that much
+ * past the row's bottom edge, taking no space: for rows whose content ends flush with it.
+ */
 @Composable
-internal fun Modifier.highlight(on: Boolean): Modifier {
+internal fun Modifier.highlight(
+    on: Boolean,
+    below: Dp = 0.dp,
+): Modifier {
     val color by animateColorAsState(
         if (on) MaterialTheme.colorScheme.primaryContainer.copy(alpha = HIGHLIGHT_ALPHA) else Color.Transparent,
         animationSpec = tween(HIGHLIGHT_FADE_MS),
         label = "highlight",
     )
-    return background(color, RoundedCornerShape(12.dp))
+    return drawBehind {
+        drawRoundRect(
+            color,
+            size = size.copy(height = size.height + below.toPx()),
+            cornerRadius = CornerRadius(HIGHLIGHT_CORNER.toPx()),
+        )
+    }
 }
 
 /**
@@ -222,5 +236,6 @@ private const val MAX_SHOWN = 3
 private val AVATAR = 16.dp
 private val RING = 18.dp
 private val STEP = 11.dp
+private val HIGHLIGHT_CORNER = 12.dp
 private const val HIGHLIGHT_ALPHA = 0.55f
 private const val HIGHLIGHT_FADE_MS = 600
