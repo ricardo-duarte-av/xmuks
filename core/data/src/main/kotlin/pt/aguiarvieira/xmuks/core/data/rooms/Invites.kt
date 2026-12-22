@@ -1,7 +1,8 @@
 package pt.aguiarvieira.xmuks.core.data.rooms
 
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -9,6 +10,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import pt.aguiarvieira.xmuks.core.data.media.MediaUrls
 import pt.aguiarvieira.xmuks.core.data.profile.Contacts
+import pt.aguiarvieira.xmuks.core.data.profile.ProfileOverrides
 import pt.aguiarvieira.xmuks.core.data.roominfo.RoomInfoRepository
 import pt.aguiarvieira.xmuks.core.database.InvitedRoomEntity
 import pt.aguiarvieira.xmuks.core.database.RoomListDao
@@ -51,11 +53,18 @@ class InvitesRepository(
     private val rooms: RoomInfoRepository,
     private val contacts: Contacts,
     val media: MediaUrls,
+    private val overrides: Flow<ProfileOverrides> = flowOf(ProfileOverrides.NONE),
 ) {
     /** Newest first. */
-    fun invites(): Flow<List<Invite>> = dao.invites().map { list -> list.map(::inviteOf) }
+    fun invites(): Flow<List<Invite>> =
+        combine(dao.invites(), overrides) { list, renamed ->
+            list.map {
+                inviteOf(it, renamed)
+            }
+        }
 
-    fun invite(roomId: String): Flow<Invite?> = dao.invite(roomId).map { it?.let(::inviteOf) }
+    fun invite(roomId: String): Flow<Invite?> =
+        combine(dao.invite(roomId), overrides) { invite, renamed -> invite?.let { inviteOf(it, renamed) } }
 
     /** Joins; through the inviter's server, which is certain to be in the room. */
     suspend fun accept(invite: Invite): Result<String> =
@@ -76,8 +85,11 @@ class InvitesRepository(
     private fun serverOf(userId: String) = userId.substringAfter(':', "").takeIf { it.isNotEmpty() }
 }
 
-/** Reads an invite out of its stored stripped state. */
-fun inviteOf(entity: InvitedRoomEntity): Invite {
+/** Reads an invite out of its stored stripped state, the inviter as we call them ([overrides]). */
+fun inviteOf(
+    entity: InvitedRoomEntity,
+    overrides: ProfileOverrides = ProfileOverrides.NONE,
+): Invite {
     val state =
         runCatching { GomuksJson.parseToJsonElement(entity.inviteState) as? JsonArray }
             .getOrNull()
@@ -94,8 +106,10 @@ fun inviteOf(entity: InvitedRoomEntity): Invite {
         members.lastOrNull { (it["content"] as? JsonObject)?.text("membership") == "invite" }
     val inviterId = entity.inviter ?: ours?.text("sender")
     val inviter = inviterId?.let { content("m.room.member", it) }
-    val inviterName = inviter?.text("displayname")
-    val inviterAvatar = inviter?.text("avatar_url")
+    val ownName = inviter?.text("displayname")
+    val inviterName = if (inviterId != null) overrides.name(inviterId, ownName) else ownName
+    val ownAvatar = inviter?.text("avatar_url")
+    val inviterAvatar = if (inviterId != null) overrides.avatar(inviterId, ownAvatar) else ownAvatar
     val roomName = content("m.room.name")?.text("name")
     val alias = content("m.room.canonical_alias")?.text("alias")
     val isDirect = (ours?.get("content") as? JsonObject)?.flag("is_direct") == true || entity.isDirect

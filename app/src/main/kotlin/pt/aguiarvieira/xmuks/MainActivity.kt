@@ -58,6 +58,7 @@ import pt.aguiarvieira.xmuks.feature.login.LoginRoute
 import pt.aguiarvieira.xmuks.feature.roomlist.HomeTab
 import pt.aguiarvieira.xmuks.feature.share.ShareRequest
 import pt.aguiarvieira.xmuks.navigation.CallRequest
+import pt.aguiarvieira.xmuks.navigation.PersonNames
 import pt.aguiarvieira.xmuks.navigation.XmuksNavHost
 import javax.inject.Inject
 import javax.inject.Provider
@@ -168,19 +169,21 @@ class MainActivity : ComponentActivity() {
             val toHome by home.collectAsStateWithLifecycle()
             if (shown != null) {
                 AccountViewModels(shown, accountViewModels, this@MainActivity) {
-                    XmuksNavHost(
-                        link = pending,
-                        onLinkConsume = { link.value = null },
-                        share = shared,
-                        onShareConsume = { share.value = null },
-                        openCall = callRoom,
-                        onOpenCallConsume = { call.value = null },
-                        showHome = toHome,
-                        onShowHomeConsume = { home.value = false },
-                        isLocalServer = { session.isLocalServer() },
-                        startTab = homeTab,
-                        onHomeTabChange = { homeTab = it },
-                    )
+                    PersonNames {
+                        XmuksNavHost(
+                            link = pending,
+                            onLinkConsume = { link.value = null },
+                            share = shared,
+                            onShareConsume = { share.value = null },
+                            openCall = callRoom,
+                            onOpenCallConsume = { call.value = null },
+                            showHome = toHome,
+                            onShowHomeConsume = { home.value = false },
+                            isLocalServer = { session.isLocalServer() },
+                            startTab = homeTab,
+                            onHomeTabChange = { homeTab = it },
+                        )
+                    }
                 }
             } else {
                 LoginRoute()

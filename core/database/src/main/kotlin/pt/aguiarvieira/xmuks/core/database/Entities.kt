@@ -18,6 +18,8 @@ data class RoomEntity(
     val nameQuality: Int,
     /** `mxc://` URI. */
     val avatar: String?,
+    /** [avatar] is the room's own; if not, gomuks took it from the other person in a DM. */
+    val explicitAvatar: Boolean = false,
     val topic: String?,
     val canonicalAlias: String?,
     val dmUserId: String?,

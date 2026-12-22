@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -24,6 +25,7 @@ import kotlinx.serialization.json.buildJsonObject
 import pt.aguiarvieira.xmuks.core.data.account.AccountGraph
 import pt.aguiarvieira.xmuks.core.data.media.MediaUrls
 import pt.aguiarvieira.xmuks.core.data.profile.PerMessageProfiles
+import pt.aguiarvieira.xmuks.core.data.profile.PersonalProfiles
 import pt.aguiarvieira.xmuks.core.data.profile.ProfileRepository
 import pt.aguiarvieira.xmuks.core.data.push.RoomPushRules
 import pt.aguiarvieira.xmuks.core.data.roominfo.MembershipAction
@@ -60,6 +62,7 @@ class RoomInfoViewModel
         @ApplicationContext private val context: Context,
         roomList: RoomListRepository,
         private val account: AccountGraph,
+        personal: PersonalProfiles,
     ) : ViewModel() {
         @AssistedFactory
         interface Factory {
@@ -67,7 +70,10 @@ class RoomInfoViewModel
         }
 
         private val _state = MutableStateFlow<RoomInfoState>(RoomInfoState.Loading)
-        val state: StateFlow<RoomInfoState> = _state.asStateFlow()
+        val state: StateFlow<RoomInfoState> =
+            combine(_state, personal.overrides) { state, overrides ->
+                if (state is RoomInfoState.Loaded) RoomInfoState.Loaded(state.info.with(overrides)) else state
+            }.stateIn(viewModelScope, WHILE_VISIBLE, RoomInfoState.Loading)
 
         val me: StateFlow<String?> = rooms.me.stateIn(viewModelScope, WHILE_VISIBLE, null)
 

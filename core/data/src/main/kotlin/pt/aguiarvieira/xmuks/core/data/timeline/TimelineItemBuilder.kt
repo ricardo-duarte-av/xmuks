@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
+import pt.aguiarvieira.xmuks.core.data.profile.ProfileOverrides
 import pt.aguiarvieira.xmuks.core.data.roominfo.SendBlock
 import pt.aguiarvieira.xmuks.core.protocol.Event
 import pt.aguiarvieira.xmuks.core.protocol.Galleries
@@ -18,7 +19,7 @@ import java.time.ZoneId
  *
  * Sender names/avatars, in order: the message's own per-message profile (MSC4144), the sender's
  * `m.room.member` in this room ([profiles], newest member events in the timeline winning), then
- * the Matrix ID's localpart.
+ * the Matrix ID's localpart. The name and avatar we gave the sender (MSC4529) replace their member event's.
  */
 class TimelineItemBuilder(
     internal val me: String?,
@@ -49,10 +50,12 @@ class TimelineItemBuilder(
         networks: Map<String, SenderNetwork> = emptyMap(),
         /** The room's service members: their read receipts go when that's preferred. */
         serviceMembers: Set<String> = emptySet(),
+        /** The names and avatars we gave people: over whatever the room says. */
+        overrides: ProfileOverrides = ProfileOverrides.NONE,
     ): List<TimelineItem> {
         this.networks = networks
         val byEventId = snapshot.eventsByRowId.values.associateBy { it.eventId }
-        val members = profiles + membersFromTimeline(snapshot.events)
+        val members = overrides.applyTo(profiles + membersFromTimeline(snapshot.events))
         val myReactions = myReactions(snapshot.eventsByRowId.values)
         val hiddenReaders = if (options.hideServiceReceipts) serviceMembers else emptySet()
         val readers =

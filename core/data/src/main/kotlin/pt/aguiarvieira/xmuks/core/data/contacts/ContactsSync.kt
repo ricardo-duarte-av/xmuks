@@ -15,18 +15,22 @@ import coil3.request.allowHardware
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import pt.aguiarvieira.xmuks.core.data.media.MediaUrls
 import pt.aguiarvieira.xmuks.core.data.prefs.PreferenceStore
 import pt.aguiarvieira.xmuks.core.data.prefs.Prefs
+import pt.aguiarvieira.xmuks.core.data.profile.ProfileOverrides
 import pt.aguiarvieira.xmuks.core.data.rooms.RoomListRepository
 import pt.aguiarvieira.xmuks.core.database.XmuksDatabase
 import java.io.ByteArrayOutputStream
@@ -48,6 +52,9 @@ class ContactsSync(
     private val scope: CoroutineScope,
     /** Every signed-in account's Matrix user: one account's sync leaves the others' contacts be. */
     private val signedInUsers: suspend () -> Set<String> = { emptySet() },
+    /** The names and avatars we gave people: their contacts have those. */
+    private val overrides: Flow<ProfileOverrides> = flowOf(ProfileOverrides.NONE),
+    private val media: MediaUrls,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     /** What was last written, per Matrix user: its [stamp], and when (`<user>@`). */
@@ -62,14 +69,20 @@ class ContactsSync(
     fun start() {
         scope.launch {
             val people =
-                rooms
-                    .directMessages()
-                    .map { dms ->
-                        dms
-                            .mapNotNull { dm ->
-                                dm.dmUserId?.let { DmPerson(it, dm.name, dm.avatarUrl, dm.bridgeProtocol) }
-                            }.distinctBy { it.userId }
-                    }.distinctUntilChanged()
+                combine(rooms.directMessages(), overrides) { dms, renamed ->
+                    dms
+                        .mapNotNull { dm ->
+                            dm.dmUserId?.let {
+                                val avatar = if (renamed.hasAvatar(it)) renamed.avatar(it, null) else dm.avatarMxc
+                                DmPerson(
+                                    it,
+                                    renamed.name(it, dm.name) ?: dm.name,
+                                    media.avatar(avatar),
+                                    dm.bridgeProtocol
+                                )
+                            }
+                        }.distinctBy { it.userId }
+                }.distinctUntilChanged()
             // Only our user from the sync state: the rest of it (the stream position) changes with
             // nearly every event, and must not set off a sync each time.
             val me =

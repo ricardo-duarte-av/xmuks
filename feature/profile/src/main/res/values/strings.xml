@@ -327,4 +327,12 @@
         <item quantity="one">Deleting %d event</item>
         <item quantity="other">Deleting %d events</item>
     </plurals>
+    <string name="personal">Only for you</string>
+    <string name="personal_nickname">Nickname</string>
+    <string name="personal_nickname_hint">Leave empty for their own name</string>
+    <string name="personal_picture">Picture</string>
+    <string name="personal_note">Note</string>
+    <string name="personal_note_hint">Anything you want to remember about them</string>
+    <string name="personal_caption">Only you see these. They\'re stored unencrypted on your homeserver.</string>
+    <string name="personal_own_profile">Their own profile</string>
 </resources>

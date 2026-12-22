@@ -1,10 +1,13 @@
 package pt.aguiarvieira.xmuks.core.data
 
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pt.aguiarvieira.xmuks.core.data.profile.ProfileOverrides
 import pt.aguiarvieira.xmuks.core.data.rooms.inviteOf
 import pt.aguiarvieira.xmuks.core.database.InvitedRoomEntity
 
@@ -122,5 +125,15 @@ class InvitesTest {
     fun `unreadable state still lists the invite`() {
         val invite = inviteOf(entity("not json", inviter = "@a:x"))
         assertEquals("@a:x", invite.name)
+    }
+
+    @Test
+    fun `the inviter goes by the name we gave them`() {
+        val state = """[{"state_key":"@bob:x","sender":"@bob:x","type":"m.room.member","content":{"displayname":"Bob","membership":"join"}}]"""
+        val overrides =
+            ProfileOverrides.parse(
+                JsonObject(mapOf("@bob:x" to JsonObject(mapOf("displayname" to JsonPrimitive("Bobby"))))),
+            )
+        assertEquals("Bobby", inviteOf(entity(state, inviter = "@bob:x"), overrides).inviterName)
     }
 }

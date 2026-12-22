@@ -4,6 +4,7 @@ import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -11,6 +12,9 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
+import pt.aguiarvieira.xmuks.core.data.media.MediaUrls
+import pt.aguiarvieira.xmuks.core.data.profile.ProfileOverrides
+import pt.aguiarvieira.xmuks.core.data.rooms.RoomListRepository
 import pt.aguiarvieira.xmuks.core.data.sync.SyncIngestor
 import pt.aguiarvieira.xmuks.core.database.AccountDataEntity
 import pt.aguiarvieira.xmuks.core.database.TabUnreadRow
@@ -244,5 +248,28 @@ class RoomListQueriesTest {
             ),
         )
         assertEquals("Robert", runBlocking { dao.roomSummary("!r").first() }!!.previewSenderName)
+    }
+
+    @Test
+    fun `a DM goes by the name and avatar we gave them only if it has none of its own`() {
+        val unnamed = room("!unnamed", ts = 2, dm = "@bob:x").copy(name = "Bob", nameQuality = 1, avatar = "mxc://x/bob")
+        val named =
+            room("!named", ts = 1, dm = "@bob:x")
+                .copy(name = "Bob (WA)", nameQuality = 3, avatar = "mxc://x/room", explicitAvatar = true)
+        apply(SyncComplete(clearState = true, rooms = listOf(unnamed, named).associate { it.roomId to SyncRoom(meta = it) }))
+        val overrides =
+            ProfileOverrides.parse(
+                JsonObject(
+                    mapOf(
+                        "@bob:x" to
+                            JsonObject(
+                                mapOf("displayname" to JsonPrimitive("Bobby"), "avatar_url" to JsonPrimitive("mxc://x/ours")),
+                            ),
+                    ),
+                ),
+            )
+        val rooms = RoomListRepository(db, MediaUrls { null }, overrides = flowOf(overrides))
+        val shown = runBlocking { rooms.rooms(listOf("!unnamed", "!named")) }
+        assertEquals(listOf("Bobby" to "mxc://x/ours", "Bob (WA)" to "mxc://x/room"), shown.map { it.name to it.avatarMxc })
     }
 }

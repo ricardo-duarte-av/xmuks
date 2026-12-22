@@ -1,9 +1,14 @@
 package pt.aguiarvieira.xmuks.core.data.timeline
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import pt.aguiarvieira.xmuks.core.data.connection.toResult
+import pt.aguiarvieira.xmuks.core.data.profile.ProfileOverrides
+import pt.aguiarvieira.xmuks.core.data.profile.shownName
 import pt.aguiarvieira.xmuks.core.database.XmuksDatabase
 import pt.aguiarvieira.xmuks.core.network.ExecClient
 import pt.aguiarvieira.xmuks.core.network.ExecMode
@@ -36,6 +41,7 @@ data class GalleryPage(
 class RoomGallery(
     private val exec: ExecClient,
     database: XmuksDatabase,
+    private val overrides: Flow<ProfileOverrides> = flowOf(ProfileOverrides.NONE),
 ) {
     private val dao = database.roomListDao()
 
@@ -54,6 +60,7 @@ class RoomGallery(
         return exec.exec("paginate", params, ExecMode.Read).toResult().mapCatching { data ->
             val page = GomuksJson.decodeFromJsonElement(PaginationResponse.serializer(), data)
             val names = names(roomId)
+            val renamed = overrides.first()
             // Older history gomuks fetched from the homeserver gets negative row IDs, below every
             // other; only 0 means "none".
             val oldest = page.events.mapNotNull { it.timelineRowId.takeIf { id -> id != 0L } }.minOrNull()
@@ -61,7 +68,7 @@ class RoomGallery(
                 items =
                     page.events
                         .sortedByDescending { it.timestamp }
-                        .flatMap { event -> itemsOf(event, names) },
+                        .flatMap { event -> itemsOf(event, renamed.shownName(event.sender, names[event.sender])) },
                 before = oldest?.takeIf { page.hasMore && page.events.isNotEmpty() },
             )
         }
@@ -93,13 +100,12 @@ class RoomGallery(
     /** A media message's file, or each of a gallery's (MSC4274); none for anything else. */
     private fun itemsOf(
         event: Event,
-        names: Map<String, String>,
+        sender: String,
     ): List<GalleryItem> {
         if (event.redactedBy != null || event.relationType == "m.replace") return emptyList()
         if (event.effectiveType != "m.room.message") return emptyList()
         val content = event.effectiveContent
         val msgtype = content.str("msgtype") ?: return emptyList()
-        val sender = names[event.sender] ?: localpart(event.sender)
         if (msgtype in Galleries.msgtypes) {
             return galleryMessage(content, "", null)?.items.orEmpty().mapIndexed { i, media ->
                 GalleryItem(event.eventId, "${event.eventId}#$i", sender, event.timestamp, media)

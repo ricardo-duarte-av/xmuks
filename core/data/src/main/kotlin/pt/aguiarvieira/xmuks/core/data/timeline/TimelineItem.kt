@@ -9,6 +9,8 @@ data class MemberProfile(
     val avatarMxc: String?,
     /** For a bridged user (puppet): their network's protocol ID (see [bridgeNetworkOf]). */
     val network: String? = null,
+    /** [displayName] is our own for them (MSC4529): it goes before what any event says. */
+    val renamed: Boolean = false,
 )
 
 /** The bridged network a sender is on: shown as its logo on their avatar. */

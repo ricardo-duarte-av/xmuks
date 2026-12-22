@@ -59,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.flow.MutableStateFlow
 import pt.aguiarvieira.xmuks.core.data.profile.PerMessageProfiles
+import pt.aguiarvieira.xmuks.core.data.profile.ProfileOverrides
 import pt.aguiarvieira.xmuks.core.data.profile.RoomProfile
 import pt.aguiarvieira.xmuks.core.data.profile.UserProfile
 import pt.aguiarvieira.xmuks.core.data.roominfo.MemberStanding
@@ -127,6 +128,8 @@ fun UserInfoRoute(
     val directRoom by viewModel.directRoom.collectAsStateWithLifecycle()
     val roomProfile by viewModel.roomProfile.collectAsStateWithLifecycle()
     val phoneContact by viewModel.phoneContact.state.collectAsStateWithLifecycle()
+    val overrides by viewModel.overrides.collectAsStateWithLifecycle()
+    val note by viewModel.note.collectAsStateWithLifecycle()
     val me by viewModel.me.collectAsStateWithLifecycle()
     val actions = viewModel.moderation
     val standing by (actions?.standing ?: NO_STANDING).collectAsStateWithLifecycle()
@@ -150,8 +153,8 @@ fun UserInfoRoute(
         }
     val moderation =
         actions?.takeUnless { isMe }?.let {
-            val name = roomProfile?.displayName ?: (state as? ProfileState.Loaded)?.profile?.displayName ?: userId
-            roomModeration(it, standing, me, userId, name, recent)
+            val name = roomProfile?.displayName ?: (state as? ProfileState.Loaded)?.profile?.displayName
+            roomModeration(it, standing, me, userId, overrides.name(userId, name) ?: userId, recent)
         }
     val context = LocalContext.current
     val uriHandler = remember(context, onOpenLink) { SafeUriHandler(context, onOpenLink) }
@@ -195,6 +198,14 @@ fun UserInfoRoute(
                         onOpenRoom = onOpenRoom,
                         phoneContact = phoneContact,
                         onLinkPhoneContact = viewModel.phoneContact::link,
+                        personal =
+                            PersonalProfile(
+                                overrides,
+                                note,
+                                viewModel.personal::setNickname,
+                                viewModel.personal::setPicture,
+                                viewModel.personal::setNote,
+                            ),
                     )
                 },
             moderation = moderation,
@@ -289,8 +300,8 @@ fun UserInfoScreen(
                         title = {
                             val name =
                                 roomProfile?.displayName ?: (state as? ProfileState.Loaded)?.profile?.displayName
-                                    ?: userId
-                            Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val shown = (other?.personal?.overrides ?: ProfileOverrides.NONE).name(userId, name)
+                            Text(shown ?: userId, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         },
                     )
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 24.dp))
@@ -341,9 +352,22 @@ private fun ProfileCards(
         contentPadding = PaddingValues(bottom = ScreenCards.Gap),
     ) {
         item(key = "hero") {
-            HeroCard(profile, roomProfile.differingFrom(profile), media, own?.edits, onOpenMedia, cardModifier)
+            HeroCard(
+                profile,
+                roomProfile.differingFrom(profile),
+                media,
+                own?.edits,
+                onOpenMedia,
+                cardModifier,
+                other?.personal?.overrides ?: ProfileOverrides.NONE,
+            )
         }
         if (other != null) item(key = "contact") { ContactCard(other, cardModifier) }
+        if (other != null) {
+            item(key = "personal") {
+                PersonalCard(profile.userId, other.personal, media, onOpenMedia, cardModifier)
+            }
+        }
         item(key = "details") { DetailsCard(profile, own?.edits, cardModifier) }
         item(key = "about") { AboutCard(profile, media, own?.edits, onOpenMedia, cardModifier) }
         other?.mutualRooms?.let { rooms ->
@@ -375,10 +399,14 @@ private fun HeroCard(
     edits: ProfileEdits?,
     onOpenMedia: (ViewerMedia) -> Unit,
     modifier: Modifier = Modifier,
+    /** The name and avatar we gave them: shown first, with their own under it. */
+    overrides: ProfileOverrides = ProfileOverrides.NONE,
 ) {
     val globalName = profile.displayName ?: profile.userId
-    val name = inRoom?.displayName ?: globalName
-    val avatarMxc = if (inRoom != null) inRoom.avatarMxc else profile.avatarMxc
+    val ownName = inRoom?.displayName ?: globalName
+    val ownAvatar = if (inRoom != null) inRoom.avatarMxc else profile.avatarMxc
+    val name = overrides.name(profile.userId, ownName) ?: profile.userId
+    val avatarMxc = overrides.avatar(profile.userId, ownAvatar)
     var editingName by rememberSaveable { mutableStateOf(false) }
     ScreenCard(modifier) {
         Column {
@@ -428,6 +456,11 @@ private fun HeroCard(
                 }
             }
             NameBlock(profile, name, onEditName = edits?.takeIf { inRoom == null }?.let { { editingName = true } })
+            if (name != ownName || avatarMxc != ownAvatar) {
+                Box(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
+                    ProfileLine(R.string.personal_own_profile, ownName, profile.userId, ownAvatar, media)
+                }
+            }
             if (inRoom != null) GlobalProfileLine(inRoom.roomName, globalName, profile, media)
         }
     }

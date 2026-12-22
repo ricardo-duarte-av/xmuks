@@ -47,7 +47,10 @@ fun HtmlSnippet(
 @Composable
 fun rememberHtmlSnippet(html: String): AnnotatedString {
     val colors = htmlColors()
-    return remember(html, colors) { snippetOf(HtmlParser(colors, images = false).parse(html), colors) }
+    val names = LocalPersonNames.current
+    return remember(html, colors, names) {
+        snippetOf(HtmlParser(colors, images = false, names = names).parse(html), colors)
+    }
 }
 
 internal fun snippetOf(

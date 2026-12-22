@@ -34,7 +34,10 @@ import pt.aguiarvieira.xmuks.core.data.contacts.ContactLinks
 import pt.aguiarvieira.xmuks.core.data.media.MediaUrls
 import pt.aguiarvieira.xmuks.core.data.profile.Contacts
 import pt.aguiarvieira.xmuks.core.data.profile.PerMessageProfiles
+import pt.aguiarvieira.xmuks.core.data.profile.PersonalProfiles
 import pt.aguiarvieira.xmuks.core.data.profile.ProfileFields
+import pt.aguiarvieira.xmuks.core.data.profile.ProfileNote
+import pt.aguiarvieira.xmuks.core.data.profile.ProfileOverrides
 import pt.aguiarvieira.xmuks.core.data.profile.ProfileRepository
 import pt.aguiarvieira.xmuks.core.data.profile.RoomProfile
 import pt.aguiarvieira.xmuks.core.data.profile.RoomProfiles
@@ -75,6 +78,7 @@ class UserInfoViewModel
         links: ContactLinks,
         roomInfo: RoomInfoRepository,
         moderationRepository: ModerationRepository,
+        personalProfiles: PersonalProfiles,
     ) : ViewModel() {
         @AssistedFactory
         interface Factory {
@@ -100,6 +104,13 @@ class UserInfoViewModel
         val tasks = ProfileTasks(viewModelScope)
         private val uploader = ImageUploader(context, profiles)
         val personas = PerMessageProfileActions(profiles, uploader, tasks)
+
+        /** The names and avatars we gave people, them among them, and our note about them. */
+        val overrides: StateFlow<ProfileOverrides> =
+            personalProfiles.overrides.stateIn(viewModelScope, WHILE_VISIBLE, ProfileOverrides.NONE)
+        val note: StateFlow<ProfileNote?> =
+            personalProfiles.note(userId).stateIn(viewModelScope, WHILE_VISIBLE, null)
+        val personal = PersonalActions(personalProfiles, uploader, tasks, userId)
 
         /** Someone else's: whether we ignore them, and the rooms we share (null: not known). */
         val ignored: StateFlow<Boolean> =

@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transform
 import pt.aguiarvieira.xmuks.core.data.media.MediaUrls
+import pt.aguiarvieira.xmuks.core.data.profile.ProfileOverrides
+import pt.aguiarvieira.xmuks.core.data.profile.shownName
 import pt.aguiarvieira.xmuks.core.database.RoomEntity
 import pt.aguiarvieira.xmuks.core.database.RoomSummaryRow
 import pt.aguiarvieira.xmuks.core.database.SpaceSummaryRow
@@ -32,6 +34,8 @@ class RoomListRepository(
     private val media: MediaUrls,
     muteLowPriority: Flow<Boolean> = flowOf(false),
     dmMentions: Flow<Boolean> = flowOf(false),
+    /** The names and avatars we gave people: preview senders, and DMs without their own. */
+    private val overrides: Flow<ProfileOverrides> = flowOf(ProfileOverrides.NONE),
 ) {
     private val dao = database.roomListDao()
     private val rules: Flow<UnreadRules> = combine(muteLowPriority, dmMentions, ::UnreadRules).distinctUntilChanged()
@@ -79,7 +83,8 @@ class RoomListRepository(
             me,
             callRooms,
             rules,
-        ) { row, me, calls, rules -> row?.toSummary(me, rules)?.copy(call = calls[roomId]) }
+            overrides,
+        ) { row, me, calls, rules, renamed -> row?.toSummary(me, rules, renamed)?.copy(call = calls[roomId]) }
 
     /** Rooms with a call going on (expiry checked whenever the list changes anyway). */
     private val callRooms: Flow<Map<String, CallBadge>> =
@@ -99,12 +104,13 @@ class RoomListRepository(
     suspend fun rooms(roomIds: List<String>): List<RoomSummary> {
         val ownId = me.first()
         val current = rules.first()
+        val renamed = overrides.first()
         // SQLite caps a query's parameters: a long list goes in slices.
         return roomIds
             .chunked(MAX_IDS_PER_QUERY)
             .flatMap { dao.roomSummaries(it) }
             .sortedByDescending { it.sortingTs }
-            .map { it.toSummary(ownId, current) }
+            .map { it.toSummary(ownId, current, renamed) }
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -123,8 +129,8 @@ class RoomListRepository(
      * thread, drop identical results, and emit at most every [UI_THROTTLE_MS] (always the latest).
      */
     private fun rooms(source: Flow<List<RoomSummaryRow>>) =
-        combine(source, me, callRooms, rules) { rows, me, calls, rules ->
-            rows.map { it.toSummary(me, rules).copy(call = calls[it.roomId]) }
+        combine(source, me, callRooms, rules, overrides) { rows, me, calls, rules, renamed ->
+            rows.map { it.toSummary(me, rules, renamed).copy(call = calls[it.roomId]) }
         }.distinctUntilChanged()
             .throttleLatest(UI_THROTTLE_MS)
             .flowOn(Dispatchers.Default)
@@ -132,20 +138,22 @@ class RoomListRepository(
     private fun RoomSummaryRow.toSummary(
         me: String?,
         rules: UnreadRules,
+        overrides: ProfileOverrides,
     ): RoomSummary {
+        val shownAvatar = overrides.dmAvatar(dmUserId, avatar, explicitAvatar)
         val messages = if (rules.muteLowPriority && lowPriority) 0 else unreadMessages
         val dmMention = rules.dmMentions && dmUserId != null && messages > 0
         return RoomSummary(
             roomId = roomId,
-            name = name ?: roomId,
-            avatarUrl = media.avatar(avatar),
-            avatarMxc = avatar,
+            name = overrides.dmName(dmUserId, name, nameQuality) ?: roomId,
+            avatarUrl = media.avatar(shownAvatar),
+            avatarMxc = shownAvatar,
             isDirect = dmUserId != null,
             dmUserId = dmUserId,
             encrypted = encrypted,
             replaced = replacementRoom != null,
             // Without the sender's member state, `@alice:example.org` reads better as `alice`.
-            previewSender = previewSenderName?.takeIf { it.isNotBlank() } ?: previewSender?.let(::localpart),
+            previewSender = previewSender?.let { overrides.shownName(it, previewSenderName) },
             previewFromMe = previewSender != null && previewSender == me,
             preview =
                 when {
@@ -182,6 +190,27 @@ class RoomListRepository(
     private fun RoomEntity.toSpaceSummary() =
         SpaceSummary(roomId, name ?: roomId, media.avatar(avatar), rooms = 0, unread = Unread())
 }
+
+/**
+ * What a room with the given [name] is called: a DM that has no name of its own (gomuks made it from
+ * its members) goes by what we call the other person. A name someone gave the room stays.
+ */
+internal fun ProfileOverrides.dmName(
+    dmUserId: String?,
+    name: String?,
+    nameQuality: Int,
+): String? =
+    if (dmUserId != null && nameQuality <= NAME_FROM_MEMBERS && hasName(dmUserId)) shownName(dmUserId, null) else name
+
+/** A room's avatar, likewise: the one we gave the other person in a DM without its own. */
+internal fun ProfileOverrides.dmAvatar(
+    dmUserId: String?,
+    avatar: String?,
+    explicit: Boolean,
+): String? = if (dmUserId != null && !explicit) avatar(dmUserId, avatar) else avatar
+
+/** gomuks' name quality for a name made from the members; an alias or a room's own name rank higher. */
+private const val NAME_FROM_MEMBERS = 1
 
 /** The preferences that change what counts as unread: see [RoomListRepository]. */
 internal data class UnreadRules(

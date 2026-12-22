@@ -27,6 +27,12 @@ data class PillColors(
 /** Unset (room list previews, profiles): secondaryContainer, as mentions always were. */
 val LocalPillColors = compositionLocalOf<PillColors?> { null }
 
+/**
+ * What we call the person a mention's link points at, instead of the name written in the message;
+ * null for the one written.
+ */
+val LocalPersonNames = compositionLocalOf<((href: String) -> String?)?> { null }
+
 /** A text's mention pills: [modifier] draws them behind it once [layout] holds its laid-out lines. */
 class Pills internal constructor(
     ranges: List<AnnotatedString.Range<String>>,

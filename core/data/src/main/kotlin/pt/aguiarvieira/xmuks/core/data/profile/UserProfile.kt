@@ -81,17 +81,6 @@ data class UserProfile(
             return html?.takeIf { it.isNotBlank() }?.let { Bio(it, null) }
         }
 
-        /** An extensible text container (`{"m.text": [{body, mimetype}]}`): HTML first, else plain. */
-        private fun extensibleHtml(value: JsonElement?): String? {
-            val reprs = ((value as? JsonObject)?.get("m.text") as? JsonArray)?.mapNotNull { it as? JsonObject }
-            reprs ?: return null
-            reprs.firstOrNull { it.str("mimetype") == "text/html" }?.str("body")?.let { return it }
-            return reprs
-                .firstOrNull { it.str("mimetype").let { m -> m == null || m == "text/plain" } }
-                ?.str("body")
-                ?.let(::plainToHtml)
-        }
-
         private fun statusOf(profile: JsonObject): Status? {
             val status = profile.obj(ProfileFields.STATUS_STABLE) ?: profile.obj(ProfileFields.STATUS) ?: return null
             val text = status.str("text").orEmpty()
@@ -105,15 +94,26 @@ data class UserProfile(
                 val summary = (obj["summary"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
                 summary?.let { Pronouns(it, obj.str("language")) }
             }
-
-        private fun plainToHtml(text: String): String =
-            text
-                .replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\n", "<br>")
     }
 }
+
+/** An extensible text container (`{"m.text": [{body, mimetype}]}`): HTML first, else plain. */
+internal fun extensibleHtml(value: JsonElement?): String? {
+    val reprs = ((value as? JsonObject)?.get("m.text") as? JsonArray)?.mapNotNull { it as? JsonObject }
+    reprs ?: return null
+    reprs.firstOrNull { it.str("mimetype") == "text/html" }?.str("body")?.let { return it }
+    return reprs
+        .firstOrNull { it.str("mimetype").let { m -> m == null || m == "text/plain" } }
+        ?.str("body")
+        ?.let(::plainToHtml)
+}
+
+private fun plainToHtml(text: String): String =
+    text
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\n", "<br>")
 
 /** Profile field names, as gomuks (web) and the clients around it write them. */
 object ProfileFields {

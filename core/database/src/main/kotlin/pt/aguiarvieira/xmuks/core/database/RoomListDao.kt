@@ -41,6 +41,10 @@ data class RoomSummaryRow(
     val lowPriority: Boolean = false,
     /** Tagged `m.favourite`: its tag's `order` (0 without one, as gomuks web takes it); null when not a favourite. */
     val favouriteOrder: Double? = null,
+    /** How [name] came to be (gomuks' name quality): 0 none, 1 from the members, 2 an alias, 3 the room's own. */
+    val nameQuality: Int = 0,
+    /** [avatar] is the room's own, not taken from the other person in a DM. */
+    val explicitAvatar: Boolean = false,
 )
 
 /**
@@ -131,6 +135,7 @@ interface RoomListDao {
     @Query(
         """
         SELECT r.roomId, r.name, r.avatar, r.dmUserId, r.isSpace, r.encrypted, r.replacementRoom, r.sortingTs,
+            r.nameQuality, r.explicitAvatar,
             r.unreadMessages, r.unreadNotifications, r.unreadHighlights, r.markedUnread,
             e.previewText AS previewText, e.previewHtml AS previewHtml,
             e.type AS previewType, e.sender AS previewSender, e.timestamp AS previewTs,
@@ -149,6 +154,7 @@ interface RoomListDao {
     @Query(
         """
         SELECT r.roomId, r.name, r.avatar, r.dmUserId, r.isSpace, r.encrypted, r.replacementRoom, r.sortingTs,
+            r.nameQuality, r.explicitAvatar,
             r.unreadMessages, r.unreadNotifications, r.unreadHighlights, r.markedUnread,
             e.previewText AS previewText, e.previewHtml AS previewHtml,
             e.type AS previewType, e.sender AS previewSender, e.timestamp AS previewTs,
@@ -176,6 +182,7 @@ interface RoomListDao {
             SELECT e.childId FROM space_edges e JOIN tree t ON e.spaceId = t.id
         )
         SELECT r.roomId, r.name, r.avatar, r.dmUserId, r.isSpace, r.encrypted, r.replacementRoom, r.sortingTs,
+            r.nameQuality, r.explicitAvatar,
             r.unreadMessages, r.unreadNotifications, r.unreadHighlights, r.markedUnread,
             e.previewText AS previewText, e.previewHtml AS previewHtml,
             e.type AS previewType, e.sender AS previewSender, e.timestamp AS previewTs,
@@ -234,6 +241,7 @@ interface RoomListDao {
     @Query(
         """
         SELECT r.roomId, r.name, r.avatar, r.dmUserId, r.isSpace, r.encrypted, r.replacementRoom, r.sortingTs,
+            r.nameQuality, r.explicitAvatar,
             r.unreadMessages, r.unreadNotifications, r.unreadHighlights, r.markedUnread,
             e.previewText AS previewText, e.previewHtml AS previewHtml,
             e.type AS previewType, e.sender AS previewSender, e.timestamp AS previewTs,
@@ -252,6 +260,7 @@ interface RoomListDao {
     @Query(
         """
         SELECT r.roomId, r.name, r.avatar, r.dmUserId, r.isSpace, r.encrypted, r.replacementRoom, r.sortingTs,
+            r.nameQuality, r.explicitAvatar,
             r.unreadMessages, r.unreadNotifications, r.unreadHighlights, r.markedUnread,
             e.previewText AS previewText, e.previewHtml AS previewHtml,
             e.type AS previewType, e.sender AS previewSender, e.timestamp AS previewTs,

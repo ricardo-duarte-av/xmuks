@@ -29,6 +29,7 @@ import pt.aguiarvieira.xmuks.core.call.system.TelecomCall
 import pt.aguiarvieira.xmuks.core.data.calls.RoomCall
 import pt.aguiarvieira.xmuks.core.data.calls.RoomCalls
 import pt.aguiarvieira.xmuks.core.data.media.MediaUrls
+import pt.aguiarvieira.xmuks.core.data.profile.PersonalProfiles
 import pt.aguiarvieira.xmuks.core.data.profile.RoomProfiles
 import pt.aguiarvieira.xmuks.core.data.rooms.RoomListRepository
 
@@ -87,13 +88,15 @@ class CallViewModel
         private val profiles: RoomProfiles,
         private val media: MediaUrls,
         rooms: RoomListRepository,
+        personal: PersonalProfiles,
     ) : ViewModel() {
         @AssistedFactory
         interface Factory {
             fun create(roomId: String): CallViewModel
         }
 
-        private val names = MutableStateFlow<Map<String, Pair<String, String?>>>(emptyMap())
+        /** Everyone's own name and avatar (`mxc://`) in the room, once asked for. */
+        private val names = MutableStateFlow<Map<String, Pair<String?, String?>>>(emptyMap())
 
         private val session =
             manager.active
@@ -103,9 +106,9 @@ class CallViewModel
             combine(
                 rooms.room(roomId),
                 session.flatMapLatest { s -> s?.takeIf { it.room.roomId == roomId }?.let(::sessionUi) ?: flowOf(null) },
-                names,
+                combine(names, personal.overrides, ::Pair),
                 combine(audio.routes, audio.current) { routes, current -> routes to current },
-            ) { room, live, known, (routes, current) ->
+            ) { room, live, (known, overrides), (routes, current) ->
                 val base =
                     CallUi(
                         roomName = room?.name.orEmpty(),
@@ -120,8 +123,12 @@ class CallViewModel
                         tiles =
                             live.participants
                                 .map { p ->
-                                    val (name, avatar) = known[p.userId] ?: (p.userId to null)
-                                    CallTile(p, name, avatar)
+                                    val (name, avatar) = known[p.userId] ?: (null to null)
+                                    CallTile(
+                                        p,
+                                        overrides.name(p.userId, name) ?: p.userId,
+                                        media.avatar(overrides.avatar(p.userId, avatar)),
+                                    )
                                 }
                                 // Raised hands first, longest-waiting first; everyone else as they joined.
                                 .sortedBy { it.participant.handRaisedAt ?: Long.MAX_VALUE },
@@ -155,12 +162,11 @@ class CallViewModel
         private fun resolveNames(people: List<CallParticipant>) {
             val missing = people.map { it.userId }.distinct().filterNot { it in names.value }
             if (missing.isEmpty()) return
-            names.value = names.value + missing.associateWith { (it to null) }
+            names.value = names.value + missing.associateWith { null to null }
             viewModelScope.launch {
                 missing.forEach { userId ->
                     val profile = profiles.of(roomId, userId) ?: return@forEach
-                    names.value =
-                        names.value + (userId to ((profile.displayName ?: userId) to media.avatar(profile.avatarMxc)))
+                    names.value = names.value + (userId to (profile.displayName to profile.avatarMxc))
                 }
             }
         }

@@ -1,9 +1,14 @@
 package pt.aguiarvieira.xmuks.core.data.rooms
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import pt.aguiarvieira.xmuks.core.data.profile.ProfileOverrides
+import pt.aguiarvieira.xmuks.core.data.profile.shownName
 import pt.aguiarvieira.xmuks.core.data.timeline.galleryPreview
 import pt.aguiarvieira.xmuks.core.data.timeline.str
 import pt.aguiarvieira.xmuks.core.database.XmuksDatabase
@@ -26,6 +31,7 @@ data class FoundEvent(
 class FoundEvents(
     database: XmuksDatabase,
     private val rooms: RoomListRepository,
+    private val overrides: Flow<ProfileOverrides> = flowOf(ProfileOverrides.NONE),
 ) {
     private val dao = database.roomListDao()
 
@@ -38,6 +44,7 @@ class FoundEvents(
 
     suspend fun resolve(events: List<Event>): List<FoundEvent> {
         val summaries = rooms.rooms(events.map { it.roomId }.distinct()).associateBy { it.roomId }
+        val renamed = overrides.first()
         val members = HashMap<String, Map<String, JsonObject>>()
         return events.map { event ->
             val member = members.getOrPut(event.roomId) { membersOf(event.roomId) }[event.sender]
@@ -46,8 +53,8 @@ class FoundEvents(
                 room = summaries[event.roomId],
                 roomId = event.roomId,
                 sender = event.sender,
-                senderName = member?.str("displayname")?.takeIf { it.isNotBlank() } ?: localpart(event.sender),
-                senderAvatarMxc = member?.str("avatar_url"),
+                senderName = renamed.shownName(event.sender, member?.str("displayname")),
+                senderAvatarMxc = renamed.avatar(event.sender, member?.str("avatar_url")),
                 text =
                     (event.localContent?.previewText ?: event.effectiveContent.str("body"))
                         ?.takeIf { it.isNotBlank() }

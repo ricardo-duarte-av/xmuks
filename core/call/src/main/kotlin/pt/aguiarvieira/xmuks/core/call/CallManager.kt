@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import pt.aguiarvieira.xmuks.core.call.media.SfuTokens
 import pt.aguiarvieira.xmuks.core.call.signalling.RtcApi
@@ -16,6 +15,7 @@ import pt.aguiarvieira.xmuks.core.data.calls.RoomCalls
 import pt.aguiarvieira.xmuks.core.data.connection.StreamFrames
 import pt.aguiarvieira.xmuks.core.data.prefs.PreferenceStore
 import pt.aguiarvieira.xmuks.core.data.prefs.Prefs
+import pt.aguiarvieira.xmuks.core.data.rooms.RoomListRepository
 import pt.aguiarvieira.xmuks.core.database.XmuksDatabase
 
 /** The one call we can be in at a time, and the way into it. */
@@ -25,6 +25,7 @@ class CallManager(
     private val tokens: SfuTokens,
     private val frames: StreamFrames,
     private val database: XmuksDatabase,
+    private val rooms: RoomListRepository,
     private val roomCalls: RoomCalls,
     private val telecom: TelecomCall,
     private val preferences: PreferenceStore,
@@ -61,14 +62,14 @@ class CallManager(
             val meta = database.syncDao().meta()
             val userId = meta?.userId ?: return@launch
             val deviceId = meta.deviceId ?: return@launch
-            val entity = database.roomListDao().room(roomId).firstOrNull() ?: return@launch
+            val summary = rooms.room(roomId).first() ?: return@launch
             val room =
                 CallRoom(
                     roomId = roomId,
-                    name = entity.name ?: roomId,
-                    isDirect = entity.dmUserId != null,
-                    encrypted = entity.encrypted,
-                    dmUserId = entity.dmUserId,
+                    name = summary.name,
+                    isDirect = summary.isDirect,
+                    encrypted = summary.encrypted,
+                    dmUserId = summary.dmUserId,
                 )
             val format =
                 when (preferences.value(Prefs.callFormat).first()) {

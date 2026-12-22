@@ -57,6 +57,7 @@ import pt.aguiarvieira.xmuks.core.data.media.VideoFrames
 import pt.aguiarvieira.xmuks.core.data.outbox.Outbox
 import pt.aguiarvieira.xmuks.core.data.prefs.PreferenceStore
 import pt.aguiarvieira.xmuks.core.data.profile.Contacts
+import pt.aguiarvieira.xmuks.core.data.profile.PersonalProfiles
 import pt.aguiarvieira.xmuks.core.data.profile.ProfileRepository
 import pt.aguiarvieira.xmuks.core.data.profile.RoomProfiles
 import pt.aguiarvieira.xmuks.core.data.push.OpenRoom
@@ -282,6 +283,9 @@ object DataModule {
 
     @Provides
     fun roomProfiles(graph: AccountGraph): RoomProfiles = graph.roomProfiles
+
+    @Provides
+    fun personalProfiles(graph: AccountGraph): PersonalProfiles = graph.personalProfiles
 
     @Provides
     fun foundEvents(graph: AccountGraph): FoundEvents = graph.foundEvents

@@ -8,12 +8,14 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import pt.aguiarvieira.xmuks.core.call.AccountCalls
 import pt.aguiarvieira.xmuks.core.call.IncomingCall
 import pt.aguiarvieira.xmuks.core.data.account.AccountGraph
 import pt.aguiarvieira.xmuks.core.data.account.Accounts
+import pt.aguiarvieira.xmuks.core.data.push.personalised
 import pt.aguiarvieira.xmuks.core.notify.PushCodec
 import pt.aguiarvieira.xmuks.core.notify.PushMessage
 import pt.aguiarvieira.xmuks.core.notify.PushPayload
@@ -51,7 +53,14 @@ class XmuksMessagingService : FirebaseMessagingService() {
         // FCM gives this call its own thread and a few seconds: done in place, then it may let us go.
         val line =
             runBlocking {
-                val (graph, opened) = open(sealed) ?: return@runBlocking "undecryptable"
+                val (graph, sent) = open(sealed) ?: return@runBlocking "undecryptable"
+                // People as we call them, before anything rings or shows.
+                val opened =
+                    sent.personalised(
+                        graph.personalProfiles.overrides.first(),
+                        room = { graph.roomListRepository.room(it).first() },
+                        mediaUrl = graph.mediaUrls::full,
+                    )
                 // A ring rings (full screen, ringtone) instead of showing as a message.
                 val (rings, messages) = opened.messages.partition { it.rtc?.ring == true }
                 rings.forEach { calls.incoming(graph).ring(it.toIncomingCall()) }

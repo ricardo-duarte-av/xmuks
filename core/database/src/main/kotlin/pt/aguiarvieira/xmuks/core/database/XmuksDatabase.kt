@@ -14,7 +14,7 @@ import kotlinx.coroutines.Dispatchers
         RoomStateEntity::class, AccountDataEntity::class,
         InvitedRoomEntity::class, SyncMetaEntity::class, RoomBridgeEntity::class, CallMemberEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = false,
 )
 abstract class XmuksDatabase : RoomDatabase() {

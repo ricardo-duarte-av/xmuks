@@ -43,6 +43,7 @@ import pt.aguiarvieira.xmuks.core.data.outbox.Outbox
 import pt.aguiarvieira.xmuks.core.data.prefs.PreferenceStore
 import pt.aguiarvieira.xmuks.core.data.prefs.Prefs
 import pt.aguiarvieira.xmuks.core.data.profile.Contacts
+import pt.aguiarvieira.xmuks.core.data.profile.PersonalProfiles
 import pt.aguiarvieira.xmuks.core.data.profile.ProfileRepository
 import pt.aguiarvieira.xmuks.core.data.profile.RoomProfiles
 import pt.aguiarvieira.xmuks.core.data.push.OpenRoom
@@ -171,6 +172,8 @@ class AccountGraph(
             app.images,
             scope,
             signedInUsers,
+            personalProfiles.overrides,
+            mediaUrls,
         )
     }
 
@@ -273,6 +276,7 @@ class AccountGraph(
             mediaUrls,
             preferences.layers().map { it.get(Prefs.muteLowPriority) }.distinctUntilChanged(),
             preferences.layers().map { it.get(Prefs.dmMentions) }.distinctUntilChanged(),
+            personalProfiles.overrides,
         )
     }
 
@@ -293,6 +297,9 @@ class AccountGraph(
 
     val profiles by lazy { ProfileRepository(exec, mediaUploader, database, syncIngestor) }
 
+    /** The names, avatars and notes we alone have for other people. */
+    val personalProfiles by lazy { PersonalProfiles(exec, database) }
+
     val openRoom by lazy { OpenRoom() }
 
     val roomPushRules by lazy { RoomPushRules(database, exec) }
@@ -301,19 +308,19 @@ class AccountGraph(
 
     val bridgeScanner by lazy { BridgeScanner(exec, database, scope) }
 
-    val roomGallery by lazy { RoomGallery(exec, database) }
+    val roomGallery by lazy { RoomGallery(exec, database, personalProfiles.overrides) }
 
     val shortcuts by lazy { app.shortcuts(this) }
 
     val roomListActions by lazy { RoomListActions(exec, database, roomPushRules, preferences, shortcuts) }
 
-    val mentionTargets by lazy { MentionTargets(roomInfo, database) }
+    val mentionTargets by lazy { MentionTargets(roomInfo, database, personalProfiles.overrides) }
 
     val memberStore by lazy { MemberStore(database) }
 
     val roomProfiles by lazy { RoomProfiles(database, roomListRepository, exec, memberStore) }
 
-    val foundEvents by lazy { FoundEvents(database, roomListRepository) }
+    val foundEvents by lazy { FoundEvents(database, roomListRepository, personalProfiles.overrides) }
 
     val mentions by lazy { Mentions(exec, foundEvents) }
 
@@ -321,13 +328,17 @@ class AccountGraph(
 
     val contacts by lazy { Contacts(exec, database, roomListRepository) }
 
-    val invites by lazy { InvitesRepository(database.roomListDao(), roomInfo, contacts, mediaUrls) }
+    val invites by lazy {
+        InvitesRepository(database.roomListDao(), roomInfo, contacts, mediaUrls, personalProfiles.overrides)
+    }
 
     val roomInfo by lazy { RoomInfoRepository(exec, database, syncIngestor) }
 
     val moderation by lazy { ModerationRepository(exec, outbox) }
 
-    val spaceEdits by lazy { SpaceEditRepository(exec, database, roomInfo, mediaUrls) }
+    val spaceEdits by lazy {
+        SpaceEditRepository(exec, database, roomInfo, mediaUrls, personalProfiles.overrides)
+    }
 
     val roomDirectory by lazy { RoomDirectoryRepository(exec) }
 
@@ -353,6 +364,7 @@ class AccountGraph(
             syncIngestor.stateChanged,
             eventCache,
             memberStore,
+            personalProfiles.overrides,
         )
     }
 

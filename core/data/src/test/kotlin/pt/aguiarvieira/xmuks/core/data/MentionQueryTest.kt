@@ -29,4 +29,12 @@ class MentionQueryTest {
         assertEquals(listOf("@ann:x", "@zed:x"), people.matching("ann").map { it.id })
         assertEquals("[Ann](https://matrix.to/#/@ann:x)", people[1].link)
     }
+
+    @Test
+    fun aNicknameIsFoundButNeverSent() {
+        val ann = MentionTarget("@ann:x", "Ann", null, false, shownName = "Boss")
+        assertEquals(listOf(ann), listOf(ann).matching("bos"))
+        assertEquals(listOf(ann), listOf(ann).matching("ann"))
+        assertEquals("[Ann](https://matrix.to/#/@ann:x)", ann.link)
+    }
 }

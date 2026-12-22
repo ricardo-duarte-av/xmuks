@@ -51,6 +51,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import pt.aguiarvieira.xmuks.core.data.media.MediaUrls
 import pt.aguiarvieira.xmuks.core.data.profile.Contacts
+import pt.aguiarvieira.xmuks.core.data.profile.PersonalProfiles
 import pt.aguiarvieira.xmuks.core.data.profile.ProfileRepository
 import pt.aguiarvieira.xmuks.core.designsystem.component.RoomAvatar
 import pt.aguiarvieira.xmuks.core.designsystem.component.ScreenBody
@@ -74,13 +75,17 @@ class IgnoredUsersViewModel
         private val contacts: Contacts,
         private val profiles: ProfileRepository,
         val media: MediaUrls,
+        personal: PersonalProfiles,
     ) : ViewModel() {
         /** Profiles fetched so far, by user ID. */
         private val known = MutableStateFlow<Map<String, IgnoredUser>>(emptyMap())
 
         val users: StateFlow<List<IgnoredUser>?> =
-            combine(contacts.ignored, known) { ids, profiles ->
-                ids.sorted().map { profiles[it] ?: IgnoredUser(it, null, null) }
+            combine(contacts.ignored, known, personal.overrides) { ids, profiles, overrides ->
+                ids.sorted().map {
+                    val user = profiles[it]
+                    IgnoredUser(it, overrides.name(it, user?.name), overrides.avatar(it, user?.avatarMxc))
+                }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
         val tasks = ProfileTasks(viewModelScope)

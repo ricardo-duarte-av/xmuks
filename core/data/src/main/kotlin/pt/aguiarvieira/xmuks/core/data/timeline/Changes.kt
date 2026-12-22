@@ -43,7 +43,9 @@ private fun memberChange(
     members: Map<String, MemberProfile>,
 ): Change? {
     val target = event.stateKey ?: return null
-    val targetName = content.str("displayname") ?: members[target]?.displayName ?: localpart(target)
+    val profile = members[target]
+    val named = if (profile?.renamed == true) null else content.str("displayname")
+    val targetName = named ?: profile?.displayName ?: localpart(target)
     val previous = event.unsigned?.obj("prev_content")
     val was = previous?.str("membership")
     return when (content.str("membership")) {

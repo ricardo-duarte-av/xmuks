@@ -1,7 +1,10 @@
 package pt.aguiarvieira.xmuks.core.data.rooms
 
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import pt.aguiarvieira.xmuks.core.data.profile.ProfileOverrides
 import pt.aguiarvieira.xmuks.core.data.roominfo.Membership
 import pt.aguiarvieira.xmuks.core.data.roominfo.RoomInfoRepository
 import pt.aguiarvieira.xmuks.core.database.XmuksDatabase
@@ -13,8 +16,13 @@ data class MentionTarget(
     val name: String,
     val avatarMxc: String?,
     val room: Boolean,
+    /** What it's called on screen: [name], unless we gave them another. Never sent. */
+    val shownName: String = name,
 ) {
-    /** What goes in the message: a matrix.to link, which gomuks turns into a mention. */
+    /**
+     * What goes in the message: a matrix.to link, which gomuks turns into a mention.
+     * Everyone in the room reads it, so it has their own name, never ours for them.
+     */
     val link: String get() = "[${name.replace("[", "").replace("]", "")}](https://matrix.to/#/$id)"
 }
 
@@ -22,37 +30,44 @@ data class MentionTarget(
 class MentionTargets(
     private val roomInfo: RoomInfoRepository,
     database: XmuksDatabase,
+    private val overrides: Flow<ProfileOverrides> = flowOf(ProfileOverrides.NONE),
 ) {
     private val dao = database.roomListDao()
 
     /** [roomId]'s joined members, with their names and avatars in that room. */
-    suspend fun members(roomId: String): List<MentionTarget> =
-        roomInfo
+    suspend fun members(roomId: String): List<MentionTarget> {
+        val renamed = overrides.first()
+        return roomInfo
             .load(roomId)
             .getOrNull()
             ?.members
             .orEmpty()
             .filter { it.membership == Membership.Join }
             .map {
+                val name = it.displayName?.takeIf(String::isNotBlank) ?: it.userId
                 MentionTarget(
                     it.userId,
-                    it.displayName?.takeIf(String::isNotBlank) ?: it.userId,
-                    it.avatarMxc,
-                    room = false
+                    name,
+                    renamed.avatar(it.userId, it.avatarMxc),
+                    room = false,
+                    shownName = renamed.name(it.userId, name) ?: it.userId,
                 )
             }
+    }
 
     /** Every room we're in, most recently active first. */
     fun rooms(): Flow<List<MentionTarget>> =
-        dao.roomsByRecency().map { rooms ->
+        combine(dao.roomsByRecency(), overrides) { rooms, renamed ->
             rooms
                 .filter { !it.isSpace }
                 .map {
+                    val name = it.name ?: it.canonicalAlias ?: it.roomId
                     MentionTarget(
                         it.canonicalAlias ?: it.roomId,
-                        it.name ?: it.canonicalAlias ?: it.roomId,
-                        it.avatar,
-                        room = true
+                        name,
+                        renamed.dmAvatar(it.dmUserId, it.avatar, it.explicitAvatar),
+                        room = true,
+                        shownName = renamed.dmName(it.dmUserId, name, it.nameQuality) ?: name,
                     )
                 }
         }
@@ -92,12 +107,12 @@ fun List<MentionTarget>.matching(
     val q = query.lowercase()
 
     fun rank(t: MentionTarget): Int {
-        val name = t.name.lowercase()
+        val names = setOf(t.shownName.lowercase(), t.name.lowercase())
         val id = t.id.lowercase().drop(1)
         return when {
-            name.startsWith(q) -> 0
+            names.any { it.startsWith(q) } -> 0
             id.startsWith(q) -> 1
-            name.contains(q) || id.contains(q) -> 2
+            names.any { it.contains(q) } || id.contains(q) -> 2
             else -> NO_MATCH
         }
     }

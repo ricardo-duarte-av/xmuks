@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonArray
@@ -13,6 +14,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import pt.aguiarvieira.xmuks.core.data.connection.toResult
 import pt.aguiarvieira.xmuks.core.data.media.MediaUrls
+import pt.aguiarvieira.xmuks.core.data.profile.ProfileOverrides
 import pt.aguiarvieira.xmuks.core.data.roominfo.RoomInfo
 import pt.aguiarvieira.xmuks.core.data.roominfo.RoomInfoRepository
 import pt.aguiarvieira.xmuks.core.database.XmuksDatabase
@@ -41,12 +43,20 @@ class SpaceEditRepository(
     database: XmuksDatabase,
     private val roomInfo: RoomInfoRepository,
     private val media: MediaUrls,
+    private val overrides: Flow<ProfileOverrides> = flowOf(ProfileOverrides.NONE),
 ) {
     private val dao = database.roomListDao()
 
     fun data(spaceId: String): Flow<SpaceEditData> =
-        combine(dao.roomsByRecency(), dao.spaceEdges()) { rooms, edges ->
-            SpaceEdits.data(spaceId, rooms, edges, media::avatar)
+        combine(dao.roomsByRecency(), dao.spaceEdges(), overrides) { rooms, edges, renamed ->
+            val shown =
+                rooms.map {
+                    it.copy(
+                        name = renamed.dmName(it.dmUserId, it.name, it.nameQuality),
+                        avatar = renamed.dmAvatar(it.dmUserId, it.avatar, it.explicitAvatar),
+                    )
+                }
+            SpaceEdits.data(spaceId, shown, edges, media::avatar)
         }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     /** Whether we may change [spaceId]'s children. */

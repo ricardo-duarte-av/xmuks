@@ -7,7 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -17,6 +17,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import pt.aguiarvieira.xmuks.core.data.media.MediaUrls
+import pt.aguiarvieira.xmuks.core.data.profile.PersonalProfiles
 import pt.aguiarvieira.xmuks.core.data.profile.ProfileRepository
 import pt.aguiarvieira.xmuks.core.data.push.Keyword
 import pt.aguiarvieira.xmuks.core.data.push.NotifyPreset
@@ -45,6 +46,7 @@ class PushRulesViewModel
         rooms: RoomListRepository,
         private val profiles: ProfileRepository,
         val media: MediaUrls,
+        personal: PersonalProfiles,
     ) : ViewModel() {
         val ruleset: StateFlow<PushRuleset?> = editor.ruleset.stateIn(viewModelScope, WHILE_VISIBLE, null)
 
@@ -57,7 +59,12 @@ class PushRulesViewModel
 
         /** People's profiles fetched so far, for sender rules. */
         private val _people = MutableStateFlow<Map<String, RuleTarget>>(emptyMap())
-        val people: StateFlow<Map<String, RuleTarget>> = _people.asStateFlow()
+        val people: StateFlow<Map<String, RuleTarget>> =
+            combine(_people, personal.overrides) { people, overrides ->
+                people.mapValues { (id, person) ->
+                    person.copy(name = overrides.name(id, person.name), avatar = overrides.avatar(id, person.avatar))
+                }
+            }.stateIn(viewModelScope, WHILE_VISIBLE, emptyMap())
 
         val tasks = ProfileTasks(viewModelScope)
 

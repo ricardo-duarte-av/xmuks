@@ -233,4 +233,17 @@ class HtmlParserTest {
         val text = para("""<span data-mx-maths="a+b">a plus b</span>""")
         assertTrue(text.getStringAnnotations(0, text.length).any { it.item == HtmlParser.MATHS_PREFIX + "a+b" })
     }
+
+    @Test
+    fun `mentions show the name we gave them, keeping an at sign`() {
+        val named = HtmlParser(colors, names = { href -> "Bobby".takeIf { href.endsWith("@bob:x") } })
+
+        fun pillText(html: String): String {
+            val text = (named.parse(html).single() as HtmlBlock.Paragraph).text
+            return pillRanges(text).single().let { text.text.substring(it.start, it.end) }
+        }
+        assertEquals("\u202FBobby\u202F", pillText("""<a class="hicli-matrix-uri" href="https://matrix.to/#/@bob:x">Bob</a>"""))
+        assertEquals("\u202F@Bobby\u202F", pillText("""<a class="hicli-matrix-uri" href="https://matrix.to/#/@bob:x">@bob</a>"""))
+        assertEquals("\u202FAnn\u202F", pillText("""<a class="hicli-matrix-uri" href="https://matrix.to/#/@ann:x">Ann</a>"""))
+    }
 }

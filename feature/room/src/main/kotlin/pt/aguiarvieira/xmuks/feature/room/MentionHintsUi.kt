@@ -57,10 +57,10 @@ fun MentionHints(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    RoomAvatar(target.name, target.id, hints.avatar(target.avatarMxc), size = 32.dp)
+                    RoomAvatar(target.shownName, target.id, hints.avatar(target.avatarMxc), size = 32.dp)
                     Column(Modifier.weight(1f)) {
                         Text(
-                            target.name,
+                            target.shownName,
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis

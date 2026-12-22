@@ -345,6 +345,7 @@ private fun Room.toEntity(generation: Long) =
         name = name?.takeIf { it.isNotEmpty() },
         nameQuality = nameQuality,
         avatar = avatar?.takeIf { it.isNotEmpty() },
+        explicitAvatar = explicitAvatar,
         topic = topic?.takeIf { it.isNotEmpty() },
         canonicalAlias = canonicalAlias?.takeIf { it.isNotEmpty() },
         dmUserId = dmUserId,

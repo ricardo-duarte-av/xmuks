@@ -4,6 +4,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import pt.aguiarvieira.xmuks.core.data.profile.ProfileOverrides
 import pt.aguiarvieira.xmuks.core.data.timeline.obj
 import pt.aguiarvieira.xmuks.core.data.timeline.str
 import pt.aguiarvieira.xmuks.core.protocol.Event
@@ -66,7 +67,27 @@ data class RoomInfo(
 
     fun member(userId: String) = members.firstOrNull { it.userId == userId }
 
+    /** With its members as we call them (MSC4529): for showing, the order by name included. */
+    fun with(overrides: ProfileOverrides): RoomInfo =
+        if (overrides.isEmpty()) {
+            this
+        } else {
+            copy(
+                members =
+                    members
+                        .map {
+                            it.copy(
+                                displayName = overrides.name(it.userId, it.displayName),
+                                avatarMxc = overrides.avatar(it.userId, it.avatarMxc),
+                            )
+                        }.sortedWith(BY_LEVEL_AND_NAME),
+            )
+        }
+
     companion object {
+        private val BY_LEVEL_AND_NAME =
+            compareByDescending<RoomMember> { it.powerLevel }.thenBy { it.name.removePrefix("@").lowercase() }
+
         /** From `get_room_state`'s events (the current state, one per type and key). */
         fun parse(
             roomId: String,
@@ -88,14 +109,7 @@ data class RoomInfo(
                 state
                     .filter { it.type == MEMBER && it.stateKey != null }
                     .map { member(it, levels) }
-                    .sortedWith(
-                        compareByDescending<RoomMember> { it.powerLevel }.thenBy {
-                            it.name
-                                .removePrefix(
-                                    "@"
-                                ).lowercase()
-                        }
-                    )
+                    .sortedWith(BY_LEVEL_AND_NAME)
             return RoomInfo(
                 roomId = roomId,
                 name = content("m.room.name")?.str("name")?.takeIf { it.isNotBlank() },

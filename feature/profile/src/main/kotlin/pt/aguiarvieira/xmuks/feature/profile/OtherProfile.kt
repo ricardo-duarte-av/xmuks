@@ -53,6 +53,8 @@ class OtherProfile(
     val phoneContact: PhoneContactLink? = null,
     /** Link their contact to a phone contact picked (a contact URI), or unlink it (null). */
     val onLinkPhoneContact: (Uri?) -> Unit = {},
+    /** The name, picture and note we alone have for them. */
+    val personal: PersonalProfile = PersonalProfile(),
 )
 
 /** Go to (or start) our DM with them; ignore them (after asking) or stop ignoring them. */

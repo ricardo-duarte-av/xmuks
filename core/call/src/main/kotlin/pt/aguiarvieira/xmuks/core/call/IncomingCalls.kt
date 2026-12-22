@@ -5,6 +5,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -12,6 +13,7 @@ import pt.aguiarvieira.xmuks.core.call.signalling.RtcApi
 import pt.aguiarvieira.xmuks.core.call.system.Ringer
 import pt.aguiarvieira.xmuks.core.data.calls.RoomCalls
 import pt.aguiarvieira.xmuks.core.data.connection.StreamFrames
+import pt.aguiarvieira.xmuks.core.data.rooms.RoomListRepository
 import pt.aguiarvieira.xmuks.core.database.XmuksDatabase
 import pt.aguiarvieira.xmuks.core.protocol.Event
 import pt.aguiarvieira.xmuks.core.protocol.GomuksEvent
@@ -45,6 +47,7 @@ class IncomingCalls(
     private val roomCalls: RoomCalls,
     private val manager: CallManager,
     private val database: XmuksDatabase,
+    private val rooms: RoomListRepository,
     private val ringer: Ringer,
     frames: StreamFrames,
     private val scope: CoroutineScope,
@@ -155,9 +158,9 @@ class IncomingCalls(
         roomId: String,
         n: RtcNotification,
     ) {
-        val entity = database.roomListDao().room(roomId).firstOrNull()
-        val name = entity?.name ?: roomId
-        val direct = entity?.dmUserId != null
+        val room = rooms.room(roomId).first()
+        val name = room?.name ?: roomId
+        val direct = room?.isDirect == true
         ring(
             IncomingCall(
                 roomId = roomId,

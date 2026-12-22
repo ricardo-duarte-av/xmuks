@@ -35,6 +35,7 @@ import pt.aguiarvieira.xmuks.core.data.outbox.toTimelineItems
 import pt.aguiarvieira.xmuks.core.data.prefs.PrefLayers
 import pt.aguiarvieira.xmuks.core.data.prefs.PreferenceStore
 import pt.aguiarvieira.xmuks.core.data.prefs.Prefs
+import pt.aguiarvieira.xmuks.core.data.profile.ProfileOverrides
 import pt.aguiarvieira.xmuks.core.data.roominfo.RoomInfo
 import pt.aguiarvieira.xmuks.core.data.roominfo.RoomPermissions
 import pt.aguiarvieira.xmuks.core.data.roominfo.SendBlock
@@ -70,6 +71,8 @@ class RoomSession(
     val events: EventCache = EventCache(exec),
     /** Where fetched member events are written back, so the room list and the next open see them. */
     private val memberStore: MemberStore? = null,
+    /** The names and avatars we gave people, shown instead of theirs. */
+    private val overrides: Flow<ProfileOverrides> = flowOf(ProfileOverrides.NONE),
 ) {
     private val dao = database.roomListDao()
 
@@ -175,7 +178,7 @@ class RoomSession(
         val events = relatedEvents(eventId, "m.annotation") ?: return null
         val unknown = events.map { it.sender }.toSet() - profiles.value.keys
         if (unknown.isNotEmpty()) fetchMembers(unknown)
-        return reactionGroups(events, profiles.value)
+        return reactionGroups(events, overrides.first().applyTo(profiles.value))
     }
 
     private suspend fun relatedEvents(
@@ -203,13 +206,13 @@ class RoomSession(
             snapshots,
             combine(profiles, bridgedUsers.networks, ::withNetworks),
             dao.meta().map { it?.userId }.distinctUntilChanged(),
-            preferences.map(TimelineOptions::of).distinctUntilChanged(),
+            combine(preferences.map(TimelineOptions::of).distinctUntilChanged(), overrides, ::Pair),
             state.map { networksOf(it) to serviceMembersOf(it) }.distinctUntilChanged(),
-        ) { snap, known, me, options, (networks, serviceMembers) ->
+        ) { snap, known, me, (options, renamed), (networks, serviceMembers) ->
             resolveMissing(snap, known)
             // In a bridged room, a sender's member event may not say what network they're on.
             if (networks.isNotEmpty()) bridgedUsers.request(snap.events.map { it.sender }, known, me)
-            TimelineItemBuilder(me, options).build(snap, known, networks, serviceMembers)
+            TimelineItemBuilder(me, options).build(snap, known, networks, serviceMembers, renamed)
         }.flowOn(Dispatchers.Default)
 
     /** Our read marker here (`m.fully_read`): the last event read; gomuks' mark_read moves it. */
@@ -313,7 +316,7 @@ class RoomSession(
     val typing: Flow<List<Typist>> =
         combine(
             store.typing.map { it[roomId].orEmpty() }.distinctUntilChanged(),
-            profiles,
+            combine(profiles, overrides) { known, renamed -> renamed.applyTo(known) },
             dao.meta()
         ) { users, known, meta ->
             users.filter { it != meta?.userId }.map {
@@ -452,6 +455,7 @@ class RoomSessions(
     private val stateChanges: Flow<String> = emptyFlow(),
     private val events: EventCache = EventCache(exec),
     private val memberStore: MemberStore? = null,
+    private val overrides: Flow<ProfileOverrides> = flowOf(ProfileOverrides.NONE),
 ) {
     private val bridgedUsers = BridgedUsers(exec, scope)
 
@@ -469,6 +473,7 @@ class RoomSessions(
             bridgedUsers,
             events,
             memberStore,
+            overrides,
         )
 
     /** Stops our typing notification in [roomId], outliving whoever asked. */

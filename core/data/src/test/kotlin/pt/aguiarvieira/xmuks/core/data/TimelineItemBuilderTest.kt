@@ -7,6 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pt.aguiarvieira.xmuks.core.data.profile.ProfileOverrides
 import pt.aguiarvieira.xmuks.core.data.timeline.Change
 import pt.aguiarvieira.xmuks.core.data.timeline.FileKeys
 import pt.aguiarvieira.xmuks.core.data.timeline.MemberProfile
@@ -605,5 +606,25 @@ class TimelineItemBuilderTest {
         val keyword = ev(content = """{"msgtype":"m.text","body":"the deploy broke"}""") { copy(unreadType = 0b0110) }
         val notified = ev(content = """{"msgtype":"m.text","body":"hello"}""") { copy(unreadType = 0b0010) }
         assertEquals(listOf(true, false), build(keyword, notified).messages().map { it.mentionsMe })
+    }
+
+    @Test
+    fun `the name and avatar we gave someone replace theirs, member events in the timeline included`() {
+        val joined =
+            ev(type = "m.room.member", stateKey = "@bob:x", content = """{"membership":"join","displayname":"Bob","avatar_url":"mxc://x/bob"}""")
+        val events =
+            listOf(
+                joined,
+                ev(ts = t0 + 1_000),
+                ev(ts = t0 + 2_000, content = """{"msgtype":"m.text","body":"a","com.beeper.per_message_profile":{"id":"cat","displayname":"Cat"}}"""),
+            )
+        val items =
+            builder.build(
+                TimelineSnapshot("!r", events = events, eventsByRowId = events.associateBy { it.rowId }, loaded = true),
+                profiles = emptyMap(),
+                overrides = ProfileOverrides.parse(json("""{"@bob:x":{"displayname":"Bobby","avatar_url":"mxc://x/ours"}}""")),
+            )
+        assertEquals(listOf("Bobby", "Cat via Bobby"), items.messages().map { it.senderName })
+        assertEquals("mxc://x/ours", items.messages().first().senderAvatarMxc)
     }
 }

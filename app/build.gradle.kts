@@ -83,6 +83,7 @@ dependencies {
     baselineProfile(projects.baselineprofile)
     implementation(projects.core.designsystem)
     implementation(projects.core.data)
+    implementation(projects.core.richtext)
     implementation(projects.feature.login)
     implementation(projects.feature.roomlist)
     implementation(projects.feature.room)

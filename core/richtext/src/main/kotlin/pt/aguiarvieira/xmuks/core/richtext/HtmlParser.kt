@@ -95,6 +95,8 @@ class HtmlParser(
     private val preserveWhitespace: Boolean = false,
     /** Images drawn; if not, their alt text instead (gomuks' `show_inline_images`). */
     private val images: Boolean = true,
+    /** What we call whoever a mention's link points at (see [LocalPersonNames]). */
+    private val names: ((href: String) -> String?)? = null,
 ) {
     private val ws = WhitespaceWriter(preserveWhitespace)
 
@@ -290,7 +292,12 @@ class HtmlParser(
                         LinkAnnotation.Url(href, TextLinkStyles(pill.copy(textDecoration = TextDecoration.None)))
                     ) {
                         withStyle(PILL_PAD_STYLE) { ws.verbatim(this, PILL_PAD) }
-                        children(el)
+                        val name = names?.invoke(href)
+                        if (name == null) {
+                            children(el)
+                        } else {
+                            ws.verbatim(this, if (el.text().startsWith("@")) "@$name" else name)
+                        }
                         withStyle(PILL_PAD_STYLE) { ws.verbatim(this, PILL_PAD) }
                     }
                 }

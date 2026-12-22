@@ -73,9 +73,10 @@ fun HtmlContent(
     val images = InlineImages(mediaUrl, onOpenImage)
     val colors = htmlColors()
     val options = LocalRichTextOptions.current
+    val names = LocalPersonNames.current
     val blocks =
-        remember(html, colors, prefix, preserveWhitespace, options.inlineImages) {
-            withPrefix(HtmlParser(colors, preserveWhitespace, options.inlineImages).parse(html), prefix)
+        remember(html, colors, prefix, preserveWhitespace, options.inlineImages, names) {
+            withPrefix(HtmlParser(colors, preserveWhitespace, options.inlineImages, names).parse(html), prefix)
         }
     // Only a closing paragraph has a last line a footer can share; quotes, lists and code don't.
     if (blocks.lastOrNull() !is HtmlBlock.Paragraph) lastLine?.clear()
