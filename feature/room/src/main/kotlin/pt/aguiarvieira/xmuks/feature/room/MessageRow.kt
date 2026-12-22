@@ -102,8 +102,8 @@ fun MessageRow(
         modifier =
             modifier
                 .fillMaxWidth()
-                // Into the next row's top gap, so the bubble has as much tint below it as above.
-                .highlight(highlighted, below = MESSAGE_GAP)
+                // Halfway into the gap before the next bubble: clear of this one's edge and of that one's.
+                .highlight(highlighted, below = MESSAGE_GAP / 2)
                 .padding(horizontal = EDGE, vertical = 0.dp)
                 .padding(top = if (message.firstInGroup) GROUP_GAP else MESSAGE_GAP),
         horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
