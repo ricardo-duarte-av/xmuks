@@ -111,6 +111,8 @@ fun ShareRoute(
     val rooms by viewModel.rooms.collectAsStateWithLifecycle()
     val room by viewModel.room.collectAsStateWithLifecycle()
     val unreadable by viewModel.unreadable.collectAsStateWithLifecycle()
+    val needsPhotos by viewModel.needsPhotos.collectAsStateWithLifecycle()
+    val allowPhotos = rememberPhotoAccess(viewModel::retryUnreadable)
     val gallery by viewModel.gallery.collectAsStateWithLifecycle()
     val sizes by viewModel.sizes.collectAsStateWithLifecycle()
     val size by viewModel.size.collectAsStateWithLifecycle()
@@ -201,6 +203,7 @@ fun ShareRoute(
             onBack = { if (request.roomId == null) viewModel.choose(null) else onDone(null) },
             modifier = modifier,
             mentions = captionMentions,
+            onAllowPhotos = allowPhotos.takeIf { needsPhotos },
         )
     }
 }
@@ -374,6 +377,8 @@ internal fun CaptionScreen(
     sending: Boolean = false,
     /** Completing @people, #rooms and :emoji: in the captions, as in the room's composer; null for none. */
     mentions: CaptionMentions? = null,
+    /** Asks to read the phone's photos, when that's what an unreadable file needs; null when it isn't. */
+    onAllowPhotos: (() -> Unit)? = null,
 ) {
     // Captions by item; the shared text starts as the first one's.
     val captions = remember { mutableStateMapOf<String, TextFieldState>() }
@@ -404,7 +409,7 @@ internal fun CaptionScreen(
             }
         },
         floatingActionButton = {
-            if (items != null) {
+            if (sendable(items, text)) {
                 ExtendedFloatingActionButton(
                     onClick = {
                         onSend(
@@ -452,13 +457,7 @@ internal fun CaptionScreen(
                     verticalArrangement = Arrangement.spacedBy(ScreenCards.Gap),
                     contentPadding = PaddingValues(bottom = 96.dp),
                 ) {
-                    items(unreadable) { name ->
-                        Text(
-                            stringResource(R.string.share_unreadable, name),
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
-                    }
+                    unreadableItems(unreadable, onAllowPhotos)
                     if (items.isEmpty() && text != null) {
                         item(
                             key = "text"

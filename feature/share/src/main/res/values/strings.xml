@@ -23,6 +23,10 @@
     <string name="size_original_forward">The same file again: nothing is uploaded.</string>
     <string name="size_smaller_forward">A smaller copy is made and uploaded, without the picture\'s metadata.</string>
     <string name="share_unreadable">Couldn\'t read %1$s</string>
+    <!-- An image shared without leave to read it, as a room suggested on Pixel's screenshot preview is. -->
+    <string name="share_photos_why">Android shared this without letting xmuks read it. With access to all your photos, suggested rooms on the screenshot preview will work.</string>
+    <string name="share_photos_allow">Allow photo access</string>
+    <string name="share_photos_denied">You can allow photos for xmuks in Android\'s app settings</string>
     <plurals name="share_count">
         <item quantity="one">%1$d file</item>
         <item quantity="other">%1$d files</item>

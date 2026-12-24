@@ -3,6 +3,8 @@ package pt.aguiarvieira.xmuks.feature.share
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.MediaStore
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.assisted.Assisted
@@ -97,9 +99,23 @@ class ShareViewModel
         private val _items = MutableStateFlow<List<SharedItem>?>(null)
         val items: StateFlow<List<SharedItem>?> = _items.asStateFlow()
 
+        /** What couldn't be read. */
+        private val failed = MutableStateFlow<List<Unreadable>>(emptyList())
+
         /** Names of what couldn't be read. */
-        private val _unreadable = MutableStateFlow<List<String>>(emptyList())
-        val unreadable: StateFlow<List<String>> = _unreadable.asStateFlow()
+        val unreadable: StateFlow<List<String>> =
+            failed
+                .map { list -> list.map { it.name } }
+                .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+        /**
+         * Some of that is in the phone's photos: being allowed to read those would do. A room
+         * suggested on Pixel's screenshot preview is shared to without leave to read the screenshot.
+         */
+        val needsPhotos: StateFlow<Boolean> =
+            failed
+                .map { list -> list.any { it.inPhotos } }
+                .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
         val query = MutableStateFlow("")
 
@@ -231,6 +247,16 @@ class ShareViewModel
                 if (preparer.resizable(item.file)) offerSizes(forward, item.file)
             } else {
                 viewModelScope.launch { _items.value = copyIn(request.uris.map(Uri::parse)) }
+            }
+        }
+
+        /** Reads again what couldn't be (we may read the phone's photos now). */
+        fun retryUnreadable() {
+            val again = failed.value.map { it.uri }
+            failed.value = emptyList()
+            viewModelScope.launch {
+                val read = copyIn(again)
+                _items.update { it.orEmpty() + read }
             }
         }
 
@@ -382,7 +408,10 @@ class ShareViewModel
                 }
                 uris.mapNotNull { uri ->
                     val id = UUID.randomUUID().toString()
-                    val picked = runCatching { preparer.inspect(uri) }.getOrNull()
+                    val picked =
+                        runCatching { preparer.inspect(uri) }
+                            .onFailure { Log.w(TAG, "Couldn't look at $uri", it) }
+                            .getOrNull()
                     val copy =
                         picked?.let {
                             runCatching {
@@ -391,10 +420,10 @@ class ShareViewModel
                                     target.outputStream().use { input.copyTo(it) }
                                 } ?: error("No stream")
                                 target
-                            }.getOrNull()
+                            }.onFailure { e -> Log.w(TAG, "Couldn't copy $uri", e) }.getOrNull()
                         }
                     if (picked == null || copy == null) {
-                        _unreadable.update { it + (picked?.name ?: uri.lastPathSegment ?: "?") }
+                        failed.update { it + Unreadable(uri, picked?.name ?: uri.lastPathSegment ?: "?") }
                         return@mapNotNull null
                     }
                     val file = picked.copy(uri = Uri.fromFile(copy), size = copy.length())
@@ -430,6 +459,7 @@ class ShareViewModel
 
             /** The forwarded media's item ID, and so its caption's key. */
             const val FORWARDED = "forwarded"
+            private const val TAG = "Share"
             private const val SHARED = "shared"
             private const val KEEP_MS = 24L * 60 * 60 * 1000
         }
@@ -440,6 +470,15 @@ data class ShareCaption(
     val text: String,
     val mentionRoom: Boolean = false,
 )
+
+/** A shared file that couldn't be read. */
+private data class Unreadable(
+    val uri: Uri,
+    val name: String,
+) {
+    /** In the phone's photos and media; the authority may start with a user (`0@media`). */
+    val inPhotos: Boolean get() = uri.authority?.substringAfterLast('@') == MediaStore.AUTHORITY
+}
 
 /** The room shared to, as the account sharing sees it. */
 private data class SharedTo(
