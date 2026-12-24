@@ -115,7 +115,7 @@ class HtmlParserTest {
         val html = """a <span class="hicli-spoiler">b <a class="hicli-matrix-uri" href="matrix:u/bob:x">Bob</a></span>"""
         val snippet = snippetOf(parser.parse(html), colors)
         val spoiler = spoilerRanges(snippet).single()
-        assertEquals("b Bob", snippet.text.substring(spoiler.start, spoiler.end))
+        assertEquals("b \u202FBob\u202F", snippet.text.substring(spoiler.start, spoiler.end))
         val last = snippet.spanStyles.last { it.start <= spoiler.start && it.end >= spoiler.end }
         assertEquals(Color.Transparent, last.item.color)
         assertTrue(pillRanges(snippet).isEmpty())
