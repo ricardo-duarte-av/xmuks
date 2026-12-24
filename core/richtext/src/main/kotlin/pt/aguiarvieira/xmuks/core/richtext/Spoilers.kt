@@ -6,6 +6,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.LongState
+import androidx.compose.runtime.MutableLongState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -14,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -47,15 +50,9 @@ internal fun rememberSpoilers(
     LaunchedEffect(alphas, revealed) {
         alphas.forEach { (id, alpha) -> launch { alpha.animateTo(if (id in revealed) 0f else 1f, tween(REVEAL_MS)) } }
     }
-    // Only the draw phase reads the clock: the dust moves with no recomposition and no relayout.
     val clock = remember(text) { mutableLongStateOf(0L) }
-    // Off with system animations, or in battery saver: the dust stays, still.
-    val animated = remember { ValueAnimator.areAnimatorsEnabled() }
-    LaunchedEffect(alphas, revealed, animated) {
-        if (!animated) return@LaunchedEffect
-        while (alphas.any { (id, alpha) -> id !in revealed || alpha.value > 0f }) {
-            withInfiniteAnimationFrameMillis { if (it - clock.longValue >= FRAME_MS) clock.longValue = it }
-        }
+    LaunchedEffect(clock, alphas, revealed) {
+        clock.runWhile { alphas.any { (id, alpha) -> id !in revealed || alpha.value > 0f } }
     }
     return remember(text, revealed, color) {
         if (spoilers.isEmpty()) return@remember Spoilers(text, Modifier)
@@ -78,6 +75,78 @@ internal fun rememberSpoilers(
         shown = Spoilers(withSpoilers(text, spoilers, revealed, toggle), covers)
         shown
     }
+}
+
+/**
+ * Moves the time dust is drawn at, for as long as [hiding]. Read it only in the draw phase: the
+ * dust then moves with no recomposition and no relayout. With system animations off, or in battery
+ * saver, it doesn't move.
+ */
+private suspend fun MutableLongState.runWhile(hiding: () -> Boolean) {
+    if (!ValueAnimator.areAnimatorsEnabled()) return
+    while (hiding()) {
+        withInfiniteAnimationFrameMillis { if (it - longValue >= FRAME_MS) longValue = it }
+    }
+}
+
+/**
+ * The covers over a snippet's spoilers, which stay hidden (a tap on a snippet is for what holds
+ * it): [modifier] draws them once [layout] holds the text's laid-out lines.
+ */
+class SnippetSpoilers internal constructor(
+    ranges: List<AnnotatedString.Range<String>>,
+    color: Color,
+    clock: LongState,
+) {
+    /** The text's layout, written by its `onTextLayout`. */
+    var layout by mutableStateOf<TextLayoutResult?>(null)
+
+    val modifier: Modifier =
+        if (ranges.isEmpty()) {
+            Modifier
+        } else {
+            Modifier.drawWithCache {
+                val covers =
+                    layout?.let { layout ->
+                        ranges.map { SpoilerCover(layout.visiblePath(it.start, it.end), color, this) }
+                    }
+                onDrawWithContent {
+                    drawContent()
+                    covers?.forEach { it.draw(this, clock.longValue, 1f) }
+                }
+            }
+        }
+}
+
+/** The covers for [text]'s spoilers, [text] being a snippet's ([rememberHtmlSnippet]) drawn in [color]. */
+@Composable
+fun rememberSnippetSpoilers(
+    text: AnnotatedString,
+    color: Color,
+): SnippetSpoilers {
+    val ranges = remember(text) { spoilerRanges(text) }
+    val clock = remember(ranges) { mutableLongStateOf(0L) }
+    LaunchedEffect(clock, ranges) { clock.runWhile { ranges.isNotEmpty() } }
+    return remember(ranges, color, clock) { SnippetSpoilers(ranges, color, clock) }
+}
+
+/**
+ * Where [start] to [end] shows, line by line: a snippet cut short hides the rest of its text, and
+ * its ellipsis, standing in for the first character cut, counts as shown.
+ */
+private fun TextLayoutResult.visiblePath(
+    start: Int,
+    end: Int,
+): Path {
+    val path = Path()
+    if (end <= start || end > layoutInput.text.length) return path
+    for (line in getLineForOffset(start)..getLineForOffset(end - 1)) {
+        val ellipsis = if (isLineEllipsized(line)) 1 else 0
+        val from = maxOf(start, getLineStart(line))
+        val to = minOf(end, getLineEnd(line, visibleEnd = true) + ellipsis)
+        if (to > from) path.addPath(getPathForRange(from, to))
+    }
+    return path
 }
 
 /**

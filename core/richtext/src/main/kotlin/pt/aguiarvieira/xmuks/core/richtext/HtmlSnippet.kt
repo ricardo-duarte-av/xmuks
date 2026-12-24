@@ -29,20 +29,25 @@ fun HtmlSnippet(
 ) {
     val text = rememberHtmlSnippet(html)
     val pills = rememberPills(text)
+    val spoilers = rememberSnippetSpoilers(text, color)
     Text(
         text,
         color = color,
         style = style,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
-        onTextLayout = { pills.layout = it },
-        modifier = modifier.then(pills.modifier),
+        onTextLayout = {
+            pills.layout = it
+            spoilers.layout = it
+        },
+        modifier = modifier.then(pills.modifier).then(spoilers.modifier),
     )
 }
 
 /**
  * [HtmlSnippet]'s text, for callers that put it in a line of their own (a room list preview); its
- * mentions keep their [HtmlParser.PILL_TAG] annotations, for [rememberPills] to draw.
+ * mentions keep their [HtmlParser.PILL_TAG] annotations, for [rememberPills] to draw, and its
+ * spoilers (their text invisible) theirs, for [rememberSnippetSpoilers] to cover.
  */
 @Composable
 fun rememberHtmlSnippet(html: String): AnnotatedString {
@@ -64,10 +69,10 @@ internal fun snippetOf(
                 is Line.Text -> {
                     val start = length
                     append(line.text.withoutLinks())
-                    // Too small to tap: a quoted spoiler stays a solid block.
+                    // Invisible, under the covers that rememberSnippetSpoilers draws.
                     spoilerRanges(line.text).forEach {
                         addStyle(
-                            SpanStyle(color = colors.spoiler, background = colors.spoiler),
+                            SpanStyle(color = Color.Transparent, background = Color.Transparent),
                             start + it.start,
                             start + it.end
                         )
@@ -83,11 +88,17 @@ internal fun snippetOf(
         }
     }
 
-/** The same text and styling (spoilers' annotations included) without its link annotations. */
+/**
+ * The same text and styling (spoilers' annotations included) without its link annotations, nor the
+ * pills of mentions inside spoilers: they'd show through the dust.
+ */
 private fun AnnotatedString.withoutLinks(): AnnotatedString =
     buildAnnotatedString {
         append(AnnotatedString(text, spanStyles, paragraphStyles))
-        getStringAnnotations(0, text.length).forEach { addStringAnnotation(it.tag, it.item, it.start, it.end) }
+        val spoilers = spoilerRanges(this@withoutLinks)
+        getStringAnnotations(0, text.length)
+            .filterNot { a -> a.tag == HtmlParser.PILL_TAG && spoilers.any { it.start < a.end && a.start < it.end } }
+            .forEach { addStringAnnotation(it.tag, it.item, it.start, it.end) }
     }
 
 private sealed interface Line {

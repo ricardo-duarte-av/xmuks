@@ -57,6 +57,7 @@ import pt.aguiarvieira.xmuks.core.designsystem.component.unreadBadgeWidth
 import pt.aguiarvieira.xmuks.core.designsystem.util.ListTimestamps
 import pt.aguiarvieira.xmuks.core.richtext.rememberHtmlSnippet
 import pt.aguiarvieira.xmuks.core.richtext.rememberPills
+import pt.aguiarvieira.xmuks.core.richtext.rememberSnippetSpoilers
 
 @Composable
 fun RoomListItem(
@@ -247,17 +248,22 @@ private fun PreviewText(
 ) {
     val display = LocalRoomListDisplay.current
     val line = if (display.showPreview) previewLine(room) else AnnotatedString("")
-    // Mentions in the preview are drawn as the timeline draws them.
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    // Mentions and spoilers in the preview are drawn as the timeline draws them.
     val pills = rememberPills(line)
+    val spoilers = rememberSnippetSpoilers(line, color)
     Text(
         text = line,
         style = style,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = color,
         minLines = lines,
         maxLines = lines,
         overflow = TextOverflow.Ellipsis,
-        onTextLayout = { pills.layout = it },
-        modifier = modifier.then(pills.modifier),
+        onTextLayout = {
+            pills.layout = it
+            spoilers.layout = it
+        },
+        modifier = modifier.then(pills.modifier).then(spoilers.modifier),
     )
 }
 
