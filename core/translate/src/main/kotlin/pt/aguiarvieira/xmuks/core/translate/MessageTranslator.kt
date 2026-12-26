@@ -6,6 +6,7 @@ import com.google.mlkit.nl.languageid.LanguageIdentification
 import com.google.mlkit.nl.translate.TranslateLanguage
 import com.google.mlkit.nl.translate.TranslateRemoteModel
 import com.google.mlkit.nl.translate.Translation
+import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
@@ -65,19 +66,49 @@ class MessageTranslator
             parts: List<String>,
             source: String,
             target: String,
-        ): List<String> {
-            val options =
-                TranslatorOptions
-                    .Builder()
-                    .setSourceLanguage(source)
-                    .setTargetLanguage(target)
-                    .build()
-            return Translation.getClient(options).use { translator ->
+        ): List<String> =
+            clientFor(source, target).use { translator ->
                 withTimeoutOrNull(DOWNLOAD_TIMEOUT_MS) {
                     translator.downloadModelIfNeeded(DownloadConditions.Builder().build()).await()
                     true
                 } ?: throw IOException("the language download took too long")
                 parts.map { translator.translate(it).await() }
+            }
+
+        /** For translating many messages in a row, with what's on the phone; to be closed after. */
+        fun offline() = Offline()
+
+        /**
+         * Translates without ever downloading, and only what's surely in another language: for messages
+         * nobody asked to translate. Keeps its models loaded between messages, until it's closed.
+         */
+        inner class Offline internal constructor() : AutoCloseable {
+            private val identifier = lazy { LanguageIdentification.getClient() }
+            private val translators = mutableMapOf<Pair<String, String>, Translator>()
+
+            /** The language [text] is in, when there's little doubt and it's one we translate from. */
+            suspend fun languageOf(text: String): String? =
+                identifier.value
+                    .identifyPossibleLanguages(text)
+                    .await()
+                    .maxByOrNull { it.confidence }
+                    ?.takeIf { it.confidence >= CERTAIN }
+                    ?.let { supported(it.languageTag) }
+
+            /** [parts] from [source] to [target]; fails when either isn't downloaded. */
+            suspend fun translate(
+                parts: List<String>,
+                source: String,
+                target: String,
+            ): List<String> {
+                val translator = translators.getOrPut(source to target) { clientFor(source, target) }
+                return parts.map { translator.translate(it).await() }
+            }
+
+            override fun close() {
+                if (identifier.isInitialized()) identifier.value.close()
+                translators.values.forEach { it.close() }
+                translators.clear()
             }
         }
 
@@ -92,6 +123,18 @@ class MessageTranslator
         suspend fun delete(language: String) {
             models.deleteDownloadedModel(model(language)).await()
         }
+
+        private fun clientFor(
+            source: String,
+            target: String,
+        ): Translator =
+            Translation.getClient(
+                TranslatorOptions
+                    .Builder()
+                    .setSourceLanguage(source)
+                    .setTargetLanguage(target)
+                    .build(),
+            )
 
         private fun model(language: String) = TranslateRemoteModel.Builder(language).build()
 
@@ -112,6 +155,9 @@ class MessageTranslator
             }
 
             private const val SURE = 0.5f
+
+            /** Surer than [SURE]: nobody asked, so a wrong guess would garble a message for nothing. */
+            private const val CERTAIN = 0.7f
             private const val DOWNLOAD_TIMEOUT_MS = 5 * 60_000L
         }
     }

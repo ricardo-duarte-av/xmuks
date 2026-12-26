@@ -127,6 +127,8 @@
     <string name="pref_hide_service_receipts">Hide service members\' read receipts</string>
     <string name="pref_hide_service_receipts_desc">Read receipts of a room\'s service members, such as a bridge\'s bot, aren\'t shown in the timeline</string>
     <string name="section_translation">Translation</string>
+    <string name="pref_auto_translate">Translate messages automatically</string>
+    <string name="pref_auto_translate_desc">Other people\'s messages are translated on the phone when their language is already downloaded. To download a language, long-press a message in it and tap Translate. The language to translate to is in App Settings</string>
     <string name="pref_translate_to">Translate messages to</string>
     <string name="pref_translate_to_desc">Long-press a message to translate it, on this phone. Each language is a download of about 30 MB, and you\'re asked first</string>
     <string name="choice_device_language">Phone\'s language</string>

@@ -170,6 +170,12 @@ internal val ENTRIES: List<PrefEntry> =
             Section.Media
         ),
         PrefEntry(
+            Prefs.autoTranslate,
+            R.string.pref_auto_translate,
+            R.string.pref_auto_translate_desc,
+            Section.Translation,
+        ),
+        PrefEntry(
             Prefs.translateTo,
             R.string.pref_translate_to,
             R.string.pref_translate_to_desc,

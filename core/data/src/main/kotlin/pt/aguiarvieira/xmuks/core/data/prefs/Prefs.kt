@@ -18,6 +18,7 @@ object Prefs {
     private val GLOBAL = listOf(Device, Account)
     private val DEVICE_GLOBAL = listOf(Device)
     private val ROOM = listOf(RoomAccount, RoomDevice)
+    private val SYNCED = listOf(RoomAccount, Account)
 
     val sendReadReceipts = Pref.Bool("send_read_receipts", true, ANY)
     val sendTypingNotifications = Pref.Bool("send_typing_notifications", true, ANY)
@@ -65,9 +66,15 @@ object Prefs {
      */
     val hideServiceReceipts = Pref.Bool("xmuks_hide_service_receipts", false, ANY)
 
+    /**
+     * xmuks' own: others' messages are translated (to [translateTo]) without asking, when their
+     * language is already on the phone. Kept in the account only, for all rooms or for one.
+     */
+    val autoTranslate = Pref.Bool("xmuks_auto_translate", false, SYNCED)
+
     // xmuks' own settings, not gomuks': kept on this device and global only — never in the
-    // account (gomuks web would meet keys it doesn't know), never per room. (The exception above
-    // is a timeline preference, listed with gomuks' in Preferences, a room's included.)
+    // account (gomuks web would meet keys it doesn't know), never per room. (The exceptions above
+    // are timeline preferences, listed with gomuks' in Preferences, a room's included.)
 
     /** A room with an avatar takes its colours from it. */
     val roomAvatarColors = Pref.Bool("xmuks_room_avatar_colors", true, DEVICE_GLOBAL)

@@ -92,6 +92,8 @@ class TimelineActions(
     val buttonPresses: () -> Map<String, PressState> = { emptyMap() },
     /** A message as it's to be shown (translated, if it was asked to be); read where it's drawn. */
     val shown: (TimelineItem.Message) -> TimelineItem.Message = { it },
+    /** Translates messages as they come on screen; null where that's off. */
+    val autoTranslation: AutoTranslation? = null,
 )
 
 /**

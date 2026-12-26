@@ -16,6 +16,22 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import pt.aguiarvieira.xmuks.core.data.timeline.TimelineItem
 import pt.aguiarvieira.xmuks.core.translate.MessageTranslator
 
+/** Translating messages nobody asked about; a new one gives those on screen another try. */
+@Stable
+class AutoTranslation(
+    val translate: suspend (TimelineItem.Message) -> Unit,
+)
+
+/** Translates [message] while it's on screen, where [auto] says to. */
+@Composable
+internal fun AutoTranslateEffect(
+    message: TimelineItem.Message,
+    auto: AutoTranslation?,
+) {
+    if (auto == null) return
+    LaunchedEffect(auto, message.eventId, message.content.words) { auto.translate(message) }
+}
+
 /** Messages translated in place: how each is shown, and translating one (or going back). */
 @Stable
 class TranslationsUi(
@@ -23,6 +39,8 @@ class TranslationsUi(
     val shown: (TimelineItem.Message) -> TimelineItem.Message = { it },
     /** Null where translating isn't offered. */
     val onToggle: ((TimelineItem.Message) -> Unit)? = null,
+    /** Translates messages as they come on screen; null where that's off. */
+    val auto: AutoTranslation? = null,
 ) {
     companion object {
         /** Nothing translated, nor offered. */
@@ -30,9 +48,15 @@ class TranslationsUi(
     }
 }
 
-/** The room's translations, with the question before a download and a toast when one can't be done. */
+/**
+ * The room's translations, with the question before a download and a toast when one can't be done.
+ * [auto]: messages are translated as they come on screen, if their language is on the phone.
+ */
 @Composable
-internal fun rememberTranslations(viewModel: TranslationViewModel = hiltViewModel()): TranslationsUi {
+internal fun rememberTranslations(
+    auto: Boolean,
+    viewModel: TranslationViewModel = hiltViewModel(),
+): TranslationsUi {
     val context = LocalContext.current
     val resources = LocalResources.current
     LaunchedEffect(viewModel, context, resources) {
@@ -61,7 +85,15 @@ internal fun rememberTranslations(viewModel: TranslationViewModel = hiltViewMode
             onDismiss = viewModel::dontDownload,
         )
     }
-    return remember(viewModel) { TranslationsUi(viewModel::shown, viewModel::toggle) }
+    LaunchedEffect(viewModel, auto) { if (!auto) viewModel.forgetAuto() }
+    val round = viewModel.autoRound
+    return remember(viewModel, auto, round) {
+        TranslationsUi(
+            viewModel::shown,
+            viewModel::toggle,
+            if (auto) AutoTranslation(viewModel::autoTranslate) else null,
+        )
+    }
 }
 
 @Composable

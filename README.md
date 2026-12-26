@@ -31,7 +31,8 @@ while you're looking, and gets notifications through gomuks' push when you're no
 **Timeline**
 - Formatted messages (markdown, code, quotes, lists, spoilers, mentions, custom emoji), link previews
 - Images, GIFs, videos and voice messages that play in place, stickers, locations, files, galleries
-- Translate a message or caption in place, on your phone (ML Kit); code is left as it is
+- Translate a message or caption in place, on your phone (ML Kit); code is left as it is. Or automatically,
+  for all rooms or one, from the languages you've downloaded
 - Replies, threads, reactions, edits with their history, deletions, polls, pinned messages
 - Read receipts that move from message to message, typing, jump to the first unread
 - Per-message profiles (MSC4144) and room-specific names and avatars

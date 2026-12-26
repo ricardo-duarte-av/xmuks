@@ -58,4 +58,16 @@ class PrefLayersTest {
         assertEquals("default", odd.get(Prefs.roomListStyle))
         assertEquals(480, layers(PrefScope.Account to mapOf(width to 480)).get(Prefs.maxImageWidth))
     }
+
+    @Test
+    fun `automatic translation follows the account, or the room's own choice`() {
+        val key = Prefs.autoTranslate.key
+        val on = mapOf(key to true)
+        val off = mapOf(key to false)
+        assertEquals(false, PrefLayers.EMPTY.get(Prefs.autoTranslate))
+        assertEquals(true, layers(PrefScope.Account to on).get(Prefs.autoTranslate))
+        assertEquals(false, layers(PrefScope.RoomAccount to off, PrefScope.Account to on).get(Prefs.autoTranslate))
+        // Never this device's own: it's kept in account data only.
+        assertEquals(false, layers(PrefScope.Device to on).get(Prefs.autoTranslate))
+    }
 }

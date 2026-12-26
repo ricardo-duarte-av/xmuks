@@ -223,7 +223,7 @@ fun RoomRoute(
     }
     val saveMedia = rememberMediaSaver()
     val mxcLinks = rememberMxcLinks(resolver, onOpenMedia, saveMedia)
-    val translations = rememberTranslations()
+    val translations = rememberTranslations(auto = prefs.get(Prefs.autoTranslate))
     CompositionLocalProvider(
         LocalUriHandler provides uriHandler,
         LocalMxcLinks provides mxcLinks,
@@ -609,6 +609,7 @@ fun RoomScreen(
         ) {
             TimelineActions(
                 shown = translations.shown,
+                autoTranslation = translations.auto,
                 onButton = { message, button ->
                     tapButton(
                         ButtonTap(message.untranslated, button),
@@ -1069,12 +1070,30 @@ private fun TimelineList(
             // Soft-failed: shown (the server's admin let it through), but faded.
             val row = Modifier.animateItem().then(if (item.softFailed) Modifier.alpha(SOFT_FAILED_ALPHA) else Modifier)
             when (item) {
-                is TimelineItem.Message -> MessageRow(actions.shown(item), resolver, actions, row, lit)
-                is TimelineItem.StateChange -> StateChangeRow(item, resolver, actions, row, lit)
-                is TimelineItem.Hidden -> HiddenRow(item, resolver, actions, row)
-                is TimelineItem.DaySeparator -> DayRow(item.day, Modifier.animateItem())
-                is TimelineItem.Call -> CallRow(item, actions, Modifier.animateItem(), lit)
-                TimelineItem.UnreadSeparator -> UnreadRow(Modifier.animateItem())
+                is TimelineItem.Message -> {
+                    AutoTranslateEffect(item, actions.autoTranslation)
+                    MessageRow(actions.shown(item), resolver, actions, row, lit)
+                }
+
+                is TimelineItem.StateChange -> {
+                    StateChangeRow(item, resolver, actions, row, lit)
+                }
+
+                is TimelineItem.Hidden -> {
+                    HiddenRow(item, resolver, actions, row)
+                }
+
+                is TimelineItem.DaySeparator -> {
+                    DayRow(item.day, Modifier.animateItem())
+                }
+
+                is TimelineItem.Call -> {
+                    CallRow(item, actions, Modifier.animateItem(), lit)
+                }
+
+                TimelineItem.UnreadSeparator -> {
+                    UnreadRow(Modifier.animateItem())
+                }
             }
         }
         if (loadingOlder) {
