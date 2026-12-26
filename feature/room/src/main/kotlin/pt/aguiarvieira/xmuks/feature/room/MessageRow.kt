@@ -198,7 +198,11 @@ private fun BubbleRow(
                 if (message.content.isBare()) {
                     message.reply?.let { reply -> BareReply(reply) { actions.jumpTo(reply.eventId) } }
                     Content(message, resolver, MaterialTheme.colorScheme.onSurface, open, actions)
-                    Footer(message, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.padding(horizontal = 4.dp))
+                    Footer(
+                        message,
+                        MaterialTheme.colorScheme.onSurfaceVariant,
+                        Modifier.padding(horizontal = 4.dp).wallpaperPill(),
+                    )
                 } else {
                     Bubble(message) { color -> BubbleContent(message, resolver, color, open, actions) }
                 }

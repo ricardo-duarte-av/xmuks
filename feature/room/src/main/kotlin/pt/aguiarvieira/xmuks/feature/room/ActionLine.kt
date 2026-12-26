@@ -93,7 +93,9 @@ private fun ActionLine(
             }
             Spacer(Modifier.width(GAP))
             val lastLine = remember { LastLine() }
-            Box(Modifier.weight(1f)) { ContentWithFooter(lastLine, footer = footer) { text(lastLine) } }
+            Box(Modifier.weight(1f)) {
+                ContentWithFooter(lastLine, footer, Modifier.wallpaperPill()) { text(lastLine) }
+            }
             // Receipts share the line's row, at the far right, level with its last line.
             if (readBy.isNotEmpty()) {
                 ReadReceipts(

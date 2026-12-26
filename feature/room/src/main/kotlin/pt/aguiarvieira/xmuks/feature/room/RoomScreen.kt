@@ -181,6 +181,7 @@ fun RoomRoute(
     val mediaDraft by viewModel.attach.draft.collectAsStateWithLifecycle()
     val gifChoice by viewModel.attach.gifChoice.collectAsStateWithLifecycle()
     val prefs by viewModel.prefs.collectAsStateWithLifecycle()
+    val wallpaper by viewModel.wallpaper.collectAsStateWithLifecycle()
     val pins by viewModel.pins.pins.collectAsStateWithLifecycle()
     val pinnedItems by viewModel.pins.items.collectAsStateWithLifecycle()
     val pinBarShown by viewModel.pins.barShown.collectAsStateWithLifecycle()
@@ -273,6 +274,7 @@ fun RoomRoute(
             onCallNotifyRoom = viewModel.setCallNotifyRoom,
             player = viewModel.player,
             translations = translations,
+            wallpaper = wallpaper,
             onSaveMedia = saveMedia,
             onShareMessage = rememberMessageSharer(),
             onForwardMessage = onForward.takeUnless { preview },
@@ -574,6 +576,8 @@ fun RoomScreen(
     onOpenFully: (() -> Unit)? = null,
     /** Messages translated in place. */
     translations: TranslationsUi = TranslationsUi.None,
+    /** The picture behind the messages; null for the plain surface. */
+    wallpaper: String? = null,
 ) {
     val scope = rememberCoroutineScope()
     val overlays = remember { OverlayState() }
@@ -783,25 +787,27 @@ fun RoomScreen(
         // Edge to edge between the header and the composer's bar, as the room list's tabs (or a card).
         ScreenBody(Modifier.padding(padding).fillMaxSize()) {
             UnlessWidget(widgetsState, instead = { WidgetPage(it, onClose = widgetsState::close) }) {
-                if (context != null) {
-                    ContextTimeline(context, contextList, resolver, actions, highlighted, onLeaveContext)
-                } else {
-                    Column {
-                        Box(Modifier.weight(1f)) {
-                            LiveTimeline(
-                                timeline,
-                                liveList,
-                                followNext,
-                                unreadJump,
-                                resolver,
-                                actions,
-                                highlighted,
-                                onLoadOlder,
-                            )
+                OnWallpaper(wallpaper) {
+                    if (context != null) {
+                        ContextTimeline(context, contextList, resolver, actions, highlighted, onLeaveContext)
+                    } else {
+                        Column {
+                            Box(Modifier.weight(1f)) {
+                                LiveTimeline(
+                                    timeline,
+                                    liveList,
+                                    followNext,
+                                    unreadJump,
+                                    resolver,
+                                    actions,
+                                    highlighted,
+                                    onLoadOlder,
+                                )
+                            }
+                            TypingIndicator(typing, resolver)
                         }
-                        TypingIndicator(typing, resolver)
+                        MarkReadAtBottom(timeline, liveList, composer.onMarkRead)
                     }
-                    MarkReadAtBottom(timeline, liveList, composer.onMarkRead)
                 }
             }
         }
@@ -976,7 +982,7 @@ private fun LiveTimeline(
                     stringResource(R.string.empty_timeline),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.align(Alignment.Center),
+                    modifier = Modifier.align(Alignment.Center).wallpaperPill(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
 

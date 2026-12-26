@@ -78,6 +78,7 @@ internal fun UnreadRow(modifier: Modifier = Modifier) {
             stringResource(R.string.new_messages),
             style = MaterialTheme.typography.labelMedium,
             color = color,
+            modifier = Modifier.wallpaperPill(),
         )
         HorizontalDivider(Modifier.weight(1f), color = color)
     }

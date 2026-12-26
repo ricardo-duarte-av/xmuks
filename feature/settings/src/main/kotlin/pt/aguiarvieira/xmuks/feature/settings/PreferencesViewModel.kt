@@ -1,5 +1,6 @@
 package pt.aguiarvieira.xmuks.feature.settings
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.assisted.Assisted
@@ -19,7 +20,9 @@ import pt.aguiarvieira.xmuks.core.data.prefs.Pref
 import pt.aguiarvieira.xmuks.core.data.prefs.PrefLayers
 import pt.aguiarvieira.xmuks.core.data.prefs.PrefScope
 import pt.aguiarvieira.xmuks.core.data.prefs.PreferenceStore
+import pt.aguiarvieira.xmuks.core.data.prefs.Prefs
 import pt.aguiarvieira.xmuks.core.data.rooms.RoomListRepository
+import pt.aguiarvieira.xmuks.core.data.wallpaper.Wallpapers
 
 /** The preferences of one room's scopes ([roomId]), or the global ones (null). */
 @HiltViewModel(assistedFactory = PreferencesViewModel.Factory::class)
@@ -28,6 +31,7 @@ class PreferencesViewModel
     constructor(
         @Assisted val roomId: String?,
         private val store: PreferenceStore,
+        private val wallpapers: Wallpapers,
         contactsSync: ContactsSync,
         rooms: RoomListRepository,
     ) : ViewModel() {
@@ -52,6 +56,17 @@ class PreferencesViewModel
         /** How the phone's Contacts stand for the account shown, under its switch. */
         val contactsStatus: StateFlow<ContactsStatus?> = contactsSync.status
 
+        /** The wallpaper that applies here, ready to load; null for none. */
+        val wallpaper: StateFlow<String?> =
+            store
+                .layers(roomId)
+                .map { wallpapers.url(it.get(Prefs.wallpaper)) }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+        /** A wallpaper is being uploaded or saved. */
+        private val _settingWallpaper = MutableStateFlow(false)
+        val settingWallpaper: StateFlow<Boolean> = _settingWallpaper.asStateFlow()
+
         /** Why the last change failed; cleared once shown. */
         private val _error = MutableStateFlow<String?>(null)
         val error: StateFlow<String?> = _error.asStateFlow()
@@ -66,6 +81,25 @@ class PreferencesViewModel
             pref: Pref<*>,
             scope: PrefScope,
         ) = run { store.clear(pref, scope, roomId) }
+
+        /** Sets [picked] as the wallpaper: uploaded for every device, or kept on this one. */
+        fun setWallpaper(
+            picked: Uri,
+            upload: Boolean,
+        ) = changeWallpaper { if (upload) wallpapers.upload(picked, roomId) else wallpapers.keepLocal(picked, roomId) }
+
+        /** None in this room, whatever the global one. */
+        fun noWallpaper() {
+            if (roomId != null) changeWallpaper { wallpapers.none(roomId) }
+        }
+
+        fun removeWallpaper() = changeWallpaper { wallpapers.remove(roomId) }
+
+        private fun changeWallpaper(block: suspend () -> Result<Unit>) =
+            run {
+                _settingWallpaper.value = true
+                block().also { _settingWallpaper.value = false }
+            }
 
         fun errorShown() {
             _error.value = null

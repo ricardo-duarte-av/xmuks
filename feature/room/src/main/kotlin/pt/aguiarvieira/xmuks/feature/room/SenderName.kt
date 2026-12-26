@@ -104,7 +104,7 @@ internal fun Header(
         SenderName(
             message.label,
             MaterialTheme.typography.labelLarge,
-            Modifier.clickable { actions.openUser(message.sender) },
+            Modifier.clickable { actions.openUser(message.sender) }.wallpaperPill(),
         )
     }
 }
@@ -124,6 +124,7 @@ internal fun OwnProfileHeader(
             color = senderColor(label.profileId ?: message.sender),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.wallpaperPill(),
         )
         Spacer(Modifier.width(8.dp))
         RoomAvatar(

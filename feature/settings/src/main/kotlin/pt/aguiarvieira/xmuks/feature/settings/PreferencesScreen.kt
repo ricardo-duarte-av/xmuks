@@ -63,6 +63,8 @@ fun PreferencesRoute(
 ) {
     val layers by viewModel.layers.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
+    val wallpaperUrl by viewModel.wallpaper.collectAsStateWithLifecycle()
+    val settingWallpaper by viewModel.settingWallpaper.collectAsStateWithLifecycle()
     val edits =
         remember(viewModel) {
             PrefEdits(
@@ -72,7 +74,24 @@ fun PreferencesRoute(
                 clear = viewModel::clear,
             )
         }
-    PreferencesScreen(roomId != null, layers ?: PrefLayers.EMPTY, edits, error, viewModel::errorShown, onBack, modifier)
+    val wallpaper =
+        WallpaperUi(
+            wallpaperUrl,
+            settingWallpaper,
+            viewModel::setWallpaper,
+            viewModel::noWallpaper,
+            viewModel::removeWallpaper,
+        )
+    PreferencesScreen(
+        roomId != null,
+        layers ?: PrefLayers.EMPTY,
+        edits,
+        error,
+        viewModel::errorShown,
+        onBack,
+        modifier,
+        wallpaper,
+    )
 }
 
 /**
@@ -89,6 +108,7 @@ fun PreferencesScreen(
     onErrorShow: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    wallpaper: WallpaperUi = WallpaperUi(),
 ) {
     val scopes =
         if (forRoom) {
@@ -141,7 +161,13 @@ fun PreferencesScreen(
                 .navigationBarsPadding()
                 .fillMaxSize(),
         ) {
-            PrefList(ENTRIES.filter { !it.own && scope in it.pref.scopes }, layers, scope, edits)
+            PrefList(
+                ENTRIES.filter { !it.own && scope in it.pref.scopes },
+                layers,
+                scope,
+                edits,
+                wallpaper = wallpaper,
+            )
         }
     }
 }
@@ -185,6 +211,7 @@ internal fun PrefList(
     header: String? = null,
     /** What goes right under the translation language: the downloaded ones. */
     downloadedLanguages: @Composable () -> Unit = {},
+    wallpaper: WallpaperUi = WallpaperUi(),
 ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
         if (header != null) {
@@ -200,7 +227,11 @@ internal fun PrefList(
         shown.groupBy { it.section }.forEach { (section, entries) ->
             stickyHeader(key = section.name, contentType = "heading") { SectionTitle(section.title) }
             items(entries, key = { it.pref.key }, contentType = { it.pref::class }) { entry ->
-                PrefRow(entry, layers, scope, edits, plain, notes[entry.pref.key])
+                if (entry.pref.key == Prefs.wallpaper.key) {
+                    WallpaperRow(entry, layers, scope, wallpaper)
+                } else {
+                    PrefRow(entry, layers, scope, edits, plain, notes[entry.pref.key])
+                }
                 if (entry.pref.key == Prefs.translateTo.key) downloadedLanguages()
             }
         }

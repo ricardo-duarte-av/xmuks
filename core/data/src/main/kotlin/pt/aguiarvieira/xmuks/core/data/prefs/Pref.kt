@@ -71,4 +71,37 @@ sealed class Pref<T>(
 
         override fun encode(value: String?): JsonElement = value?.let(::JsonPrimitive) ?: JsonNull
     }
+
+    /** A wallpaper: a picture, or [Wallpaper.None] over a broader scope's; null when unset. */
+    class Picture(
+        key: String,
+        scopes: List<PrefScope>,
+    ) : Pref<Wallpaper?>(key, null, scopes) {
+        override fun decode(json: JsonElement): Wallpaper? {
+            val value = (json as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
+            return when {
+                value.isEmpty() -> Wallpaper.None
+                value.startsWith("mxc://") || value.startsWith("file:") -> Wallpaper.Image(value)
+                else -> null
+            }
+        }
+
+        override fun encode(value: Wallpaper?): JsonElement =
+            when (value) {
+                null -> JsonNull
+                Wallpaper.None -> JsonPrimitive("")
+                is Wallpaper.Image -> JsonPrimitive(value.uri)
+            }
+    }
+}
+
+/** What's behind a room's messages. */
+sealed interface Wallpaper {
+    /** None, even where a broader scope has one. */
+    data object None : Wallpaper
+
+    /** An uploaded picture (`mxc://`), or a file on this device (`file:`, never in account data). */
+    data class Image(
+        val uri: String,
+    ) : Wallpaper
 }

@@ -126,14 +126,19 @@ private fun PrefValue(
     val style = MaterialTheme.typography.labelLarge
     when (pref) {
         is Pref.Bool -> Switch(layers.get(pref), onCheckedChange = { setBool(pref, it) })
+
         is Pref.Number -> Text(layers.get(pref).toString(), style = style)
+
         is Pref.Choice -> Text(choiceLabel(pref, layers.get(pref)), style = style)
+
+        // Its row is its own: see WallpaperRow.
+        is Pref.Picture -> Unit
     }
 }
 
 /** What it does (and, unless [plain], where its value comes from), then [note], how things stand. */
 @Composable
-private fun Supporting(
+internal fun Supporting(
     entry: PrefEntry,
     layers: PrefLayers,
     scope: PrefScope,

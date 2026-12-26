@@ -73,6 +73,8 @@ import pt.aguiarvieira.xmuks.core.data.timeline.PinBarStore
 import pt.aguiarvieira.xmuks.core.data.timeline.RoomGallery
 import pt.aguiarvieira.xmuks.core.data.timeline.RoomSessions
 import pt.aguiarvieira.xmuks.core.data.timeline.TimelineStore
+import pt.aguiarvieira.xmuks.core.data.wallpaper.Wallpapers
+import pt.aguiarvieira.xmuks.core.data.wallpaper.wallpaperReader
 import pt.aguiarvieira.xmuks.core.database.XmuksDatabase
 import pt.aguiarvieira.xmuks.core.database.outbox.OutboxDatabase
 import pt.aguiarvieira.xmuks.core.network.ConnectionState
@@ -182,6 +184,17 @@ class AccountGraph(
     val eventCache by lazy { EventCache(exec) }
 
     val preferences by lazy { PreferenceStore(exec, database, dataStore("gomuks-preferences")) }
+
+    val wallpapers by lazy {
+        Wallpapers(
+            preferences,
+            mediaUrls,
+            context.filesDir.resolve("wallpapers").resolve(id),
+            scope,
+            send = { name, type, bytes -> profiles.upload(name, type, bytes) },
+            read = wallpaperReader(context.contentResolver),
+        )
+    }
 
     val pushRegistrar by lazy {
         PushRegistrar(
@@ -384,6 +397,7 @@ class AccountGraph(
             mediaSender,
             pushRegistrar,
             preferences,
+            wallpapers,
             eventCache,
         )
     }

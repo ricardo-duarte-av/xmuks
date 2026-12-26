@@ -55,4 +55,5 @@ Compose:
     # LocalScreenStyle: the app's flat or cards layout (a setting), for every screen's header and body.
     # LocalMxcLinks: the room opens `mxc://` links in message text (like LocalUriHandler for web links).
     # LocalPersonNames: the account's own names for people, for mentions in any screen's rich text.
-    allowedCompositionLocals: ['LocalSharedTransitionScope', 'LocalAnimatedVisibilityScope', 'LocalSenderColors', 'LocalRichTextOptions', 'LocalMediaDisplay', 'LocalRoomListDisplay', 'LocalMessageHold', 'LocalCallClock', 'LocalPillColors', 'LocalScreenStyle', 'LocalMxcLinks', 'LocalPersonNames']
+    # LocalOnWallpaper: the timeline sits on a picture, for any row's unbubbled text.
+    allowedCompositionLocals: ['LocalSharedTransitionScope', 'LocalAnimatedVisibilityScope', 'LocalSenderColors', 'LocalRichTextOptions', 'LocalMediaDisplay', 'LocalRoomListDisplay', 'LocalMessageHold', 'LocalCallClock', 'LocalPillColors', 'LocalScreenStyle', 'LocalMxcLinks', 'LocalPersonNames', 'LocalOnWallpaper']

@@ -72,11 +72,18 @@ object Prefs {
      */
     val autoTranslate = Pref.Bool("xmuks_auto_translate", false, SYNCED)
 
+    /**
+     * xmuks' own: the picture behind a room's messages, for all rooms or for one, which its colours
+     * come from too. Uploaded, it's in the account (`mxc://`; an empty value on a room is "none
+     * here"); kept on the phone, it's a file only this device's scopes name.
+     */
+    val wallpaper = Pref.Picture("xmuks_wallpaper", ANY)
+
     // xmuks' own settings, not gomuks': kept on this device and global only — never in the
     // account (gomuks web would meet keys it doesn't know), never per room. (The exceptions above
     // are timeline preferences, listed with gomuks' in Preferences, a room's included.)
 
-    /** A room with an avatar takes its colours from it. */
+    /** A room takes its colours from its wallpaper, or without one from its avatar. */
     val roomAvatarColors = Pref.Bool("xmuks_room_avatar_colors", true, DEVICE_GLOBAL)
 
     /** Screens as rounded cards on a tinted ground, as before 0.0.69, instead of flat bars. */

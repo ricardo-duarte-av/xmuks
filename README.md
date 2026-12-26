@@ -63,7 +63,8 @@ while you're looking, and gets notifications through gomuks' push when you're no
 
 **Everything else**
 - gomuks' preferences (per account, device, room, and room on this device), shared with gomuks web
-- Rounded cards on a tinted ground, or flat bars edge to edge; rooms coloured from their avatars
+- Rounded cards on a tinted ground, or flat bars edge to edge; rooms coloured from their wallpaper or avatar
+- Room wallpapers, for every room or one, synced between your devices or kept on the phone
 - Dynamic colour, light and dark themes, predictive back, shared-element transitions, a baseline profile
 
 ## Matrix proposals (MSCs)

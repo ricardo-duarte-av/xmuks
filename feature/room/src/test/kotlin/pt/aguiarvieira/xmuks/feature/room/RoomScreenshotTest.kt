@@ -1,11 +1,23 @@
 package pt.aguiarvieira.xmuks.feature.room
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
+import coil3.asImage
+import coil3.intercept.Interceptor
+import coil3.request.SuccessResult
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -36,6 +48,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 
+@OptIn(DelicateCoilApi::class)
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w411dp-h891dp-xxhdpi")
 class RoomScreenshotTest {
@@ -164,6 +177,7 @@ class RoomScreenshotTest {
     private fun Screen(
         items: List<TimelineItem>?,
         typing: List<Typist> = emptyList(),
+        wallpaper: String? = null,
     ) = RoomScreen(
         roomId = "!r",
         sharedScope = "chats",
@@ -179,6 +193,7 @@ class RoomScreenshotTest {
         onShowContext = {},
         onLeaveContext = {},
         composer = ComposerActions(TextFieldState(), {}, {}, {}),
+        wallpaper = wallpaper,
     )
 
     @Test
@@ -195,6 +210,53 @@ class RoomScreenshotTest {
 
     @Test
     fun timelineCardsDark() = shoot("room_timeline_cards_dark", dark = true, cards = true) { Screen(timeline.asReversed()) }
+
+    // Everything that has no bubble of its own, over a picture with light and dark in it.
+    private val onWallpaper =
+        listOf(
+            TimelineItem.DaySeparator("d", LocalDate.of(2026, 9, 26)),
+            state("w1", "@bob:x", "Bob", Change.Joined),
+            msg(text("Did the SSE keepalive fix land?")),
+            msg(text("It did, pushed this morning."), sender = "@me:x", name = "Me", me = true, reactions = listOf(Reaction("🎉", 2, true))),
+            TimelineItem.UnreadSeparator,
+            msg(text("waves", kind = TextKind.Emote), sender = "@bob:x", name = "Bob"),
+            msg(text("🚀", big = true), sender = "@bob:x", name = "Bob"),
+            state("w2", "@mod:x", "Mod", Change.Kicked("Spammer", "spam")),
+        )
+
+    private fun shootWallpaper(
+        name: String,
+        dark: Boolean = false,
+        cards: Boolean = false,
+    ) {
+        val picture =
+            Bitmap.createBitmap(400, 800, Bitmap.Config.ARGB_8888).apply {
+                val paint =
+                    Paint().apply {
+                        shader = LinearGradient(0f, 0f, 400f, 800f, 0xFFFFE082.toInt(), 0xFF1A237E.toInt(), Shader.TileMode.CLAMP)
+                    }
+                Canvas(this).drawPaint(paint)
+            }
+        SingletonImageLoader.setUnsafe(
+            ImageLoader
+                .Builder(ApplicationProvider.getApplicationContext())
+                .components { add(Interceptor { SuccessResult(picture.asImage(), it.request) }) }
+                .build(),
+        )
+        shoot(name, dark, cards) {
+            Screen(onWallpaper.asReversed(), typing = listOf(Typist("@bob:x", "Bob", null)), wallpaper = "test:wallpaper")
+        }
+        SingletonImageLoader.reset()
+    }
+
+    @Test
+    fun wallpaper() = shootWallpaper("room_wallpaper")
+
+    @Test
+    fun wallpaperDark() = shootWallpaper("room_wallpaper_dark", dark = true)
+
+    @Test
+    fun wallpaperCards() = shootWallpaper("room_wallpaper_cards", cards = true)
 
     @Test
     fun loading() = shoot("room_loading") { Screen(null) }

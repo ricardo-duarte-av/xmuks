@@ -30,8 +30,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * A room in its own colours: the scheme grown from [seed] (its avatar's colour, see
- * [rememberAvatarSeed]) in the app's style, light or dark as the app is. Without a seed it keeps
+ * A room in its own colours: the scheme grown from [seed] (its wallpaper's or avatar's colour, see
+ * [rememberImageSeed]) in the app's style, light or dark as the app is. Without a seed it keeps
  * the app's scheme. Changes fade, so a room's colours arriving a moment after it opens don't jump.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -63,21 +63,21 @@ fun RoomTheme(
 }
 
 /**
- * The colour of the avatar at [url] that a scheme can grow from (see [dominantColor]), or null: no
- * avatar, one that hasn't loaded, or one with no usable colour (a black-and-white logo keeps the
- * app's scheme).
+ * The colour of the picture (an avatar, a wallpaper) at [url] that a scheme can grow from (see
+ * [dominantColor]), or null: no picture, one that hasn't loaded, or one with no usable colour (a
+ * black-and-white logo keeps the app's scheme).
  * Loaded through the app's image loader, so an avatar the room list has shown costs nothing, and
- * remembered per avatar for as long as the app runs.
+ * remembered per picture for as long as the app runs.
  */
 @Composable
-fun rememberAvatarSeed(url: String?): Color? {
+fun rememberImageSeed(url: String?): Color? {
     val context = LocalPlatformContext.current
-    val seed by produceState(initialValue = url?.let { AvatarSeeds.cache.get(it) }?.color, url) {
+    val seed by produceState(initialValue = url?.let { ImageSeeds.cache.get(it) }?.color, url) {
         if (url == null) {
             value = null
             return@produceState
         }
-        AvatarSeeds.cache.get(url)?.let {
+        ImageSeeds.cache.get(url)?.let {
             value = it.color
             return@produceState
         }
@@ -95,7 +95,7 @@ fun rememberAvatarSeed(url: String?): Color? {
             withContext(Dispatchers.Default) {
                 dominantColor(QuantizerCelebi.quantize(bitmap.asImageBitmap(), QUANTIZE_COLORS))?.let(::Color)
             }
-        AvatarSeeds.cache.put(url, AvatarSeeds.Seed(color))
+        ImageSeeds.cache.put(url, ImageSeeds.Seed(color))
         value = color
     }
     return seed
@@ -121,8 +121,8 @@ internal fun dominantColor(colors: Map<Int, Int>): Int? {
     return biggest.maxBy { it.value }.key
 }
 
-/** Avatars' seed colours, kept while the app runs; a seed of null means "no usable colour". */
-private object AvatarSeeds {
+/** Pictures' seed colours, kept while the app runs; a seed of null means "no usable colour". */
+private object ImageSeeds {
     class Seed(
         val color: Color?,
     )

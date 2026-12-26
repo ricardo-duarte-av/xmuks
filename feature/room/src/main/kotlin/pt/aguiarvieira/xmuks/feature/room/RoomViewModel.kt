@@ -62,6 +62,7 @@ import pt.aguiarvieira.xmuks.core.data.timeline.RoomWidget
 import pt.aguiarvieira.xmuks.core.data.timeline.TimelineItem
 import pt.aguiarvieira.xmuks.core.data.timeline.Typist
 import pt.aguiarvieira.xmuks.core.data.timeline.currentContent
+import pt.aguiarvieira.xmuks.core.data.wallpaper.Wallpapers
 import javax.inject.Named
 
 @HiltViewModel(assistedFactory = RoomViewModel.Factory::class)
@@ -90,6 +91,7 @@ class RoomViewModel
         private val mentionTargets: MentionTargets,
         private val roomCalls: RoomCalls,
         private val preferences: PreferenceStore,
+        wallpapers: Wallpapers,
         /** Code blocks' colours, as gomuks serves them for its `code_block_theme`. */
         val codeThemes: CodeThemes,
         /** The account this room is seen (and written in) as. */
@@ -247,6 +249,12 @@ class RoomViewModel
                 SharingStarted.Eagerly,
                 PrefLayers.EMPTY
             )
+
+        /** The picture behind the messages, ready to load; null for none. */
+        val wallpaper: StateFlow<String?> =
+            session.preferences
+                .map { wallpapers.url(it.get(Prefs.wallpaper)) }
+                .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
         /** A command refused before it was sent (hide fingerprint: no bot commands). */
         val refusal = OneShot<Int>()

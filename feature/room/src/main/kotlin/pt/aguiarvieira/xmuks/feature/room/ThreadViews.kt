@@ -34,7 +34,11 @@ internal fun ThreadLine(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier.clip(RoundedCornerShape(8.dp)).tapOrHold(onClick = onOpen).padding(horizontal = 4.dp, vertical = 2.dp),
+        modifier
+            .clip(RoundedCornerShape(8.dp))
+            .tapOrHold(onClick = onOpen)
+            .wallpaperPill(RoundedCornerShape(8.dp), horizontal = 4.dp)
+            .padding(horizontal = 4.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -99,6 +103,7 @@ internal fun CompactThreadRow(
             .padding(horizontal = 12.dp, vertical = 2.dp)
             .clip(RoundedCornerShape(8.dp))
             .tapOrHold(onClick = onOpen)
+            .wallpaperPill(RoundedCornerShape(8.dp), horizontal = 0.dp, vertical = 0.dp)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),

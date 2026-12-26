@@ -86,6 +86,7 @@ import pt.aguiarvieira.xmuks.core.data.timeline.PinBarStore
 import pt.aguiarvieira.xmuks.core.data.timeline.RoomGallery
 import pt.aguiarvieira.xmuks.core.data.timeline.RoomSessions
 import pt.aguiarvieira.xmuks.core.data.timeline.TimelineStore
+import pt.aguiarvieira.xmuks.core.data.wallpaper.Wallpapers
 import pt.aguiarvieira.xmuks.core.database.XmuksDatabase
 import pt.aguiarvieira.xmuks.core.database.outbox.OutboxDatabase
 import pt.aguiarvieira.xmuks.core.network.AuthApi
@@ -232,6 +233,9 @@ object DataModule {
 
     @Provides
     fun foregroundConnection(graph: AccountGraph): ForegroundConnection = graph.foregroundConnection
+
+    @Provides
+    fun wallpapers(graph: AccountGraph): Wallpapers = graph.wallpapers
 
     @Provides
     fun mediaUrls(graph: AccountGraph): MediaUrls = graph.mediaUrls

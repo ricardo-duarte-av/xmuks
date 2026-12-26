@@ -13,15 +13,16 @@ import kotlinx.coroutines.flow.onEach
 import pt.aguiarvieira.xmuks.core.data.prefs.PreferenceStore
 import pt.aguiarvieira.xmuks.core.data.prefs.Prefs
 import pt.aguiarvieira.xmuks.core.data.rooms.RoomListRepository
+import pt.aguiarvieira.xmuks.core.data.wallpaper.Wallpapers
 import pt.aguiarvieira.xmuks.core.designsystem.theme.RoomTheme
-import pt.aguiarvieira.xmuks.core.designsystem.theme.rememberAvatarSeed
+import pt.aguiarvieira.xmuks.core.designsystem.theme.rememberImageSeed
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 /**
  * A room's screens (the room and its threads, info, members, state, gallery, its preferences,
- * searching it, people seen from it) in the room's colours, from its avatar, unless turned off
- * (Appearance, globally or for the room). Outside a room ([roomId] null), the app's colours.
+ * searching it, people seen from it) in the room's colours, from its wallpaper or else its avatar,
+ * unless turned off (Appearance). Outside a room ([roomId] null), the app's colours.
  */
 @Composable
 internal fun RoomColors(
@@ -33,9 +34,9 @@ internal fun RoomColors(
         content()
         return
     }
-    val avatarUrl by remember(roomId) { colors.avatarUrl(roomId) }
+    val pictureUrl by remember(roomId) { colors.pictureUrl(roomId) }
         .collectAsStateWithLifecycle(initialValue = RoomColorsViewModel.lastKnown(roomId))
-    RoomTheme(rememberAvatarSeed(avatarUrl), content)
+    RoomTheme(rememberImageSeed(pictureUrl), content)
 }
 
 @HiltViewModel
@@ -44,11 +45,13 @@ internal class RoomColorsViewModel
     constructor(
         private val rooms: RoomListRepository,
         private val preferences: PreferenceStore,
+        private val wallpapers: Wallpapers,
     ) : ViewModel() {
-        /** The avatar a room's colours come from: null with none, or with them turned off. */
-        fun avatarUrl(roomId: String): Flow<String?> =
-            combine(rooms.room(roomId), preferences.value(Prefs.roomAvatarColors, roomId)) { room, on ->
-                room?.avatarUrl?.takeIf { on }
+        /** The picture a room's colours come from: null with none, or with them turned off. */
+        fun pictureUrl(roomId: String): Flow<String?> =
+            combine(rooms.room(roomId), preferences.layers(roomId)) { room, prefs ->
+                val picture = wallpapers.url(prefs.get(Prefs.wallpaper)) ?: room?.avatarUrl
+                picture?.takeIf { prefs.get(Prefs.roomAvatarColors) }
             }.onEach { lastUrls[roomId] = it ?: NONE }
 
         companion object {

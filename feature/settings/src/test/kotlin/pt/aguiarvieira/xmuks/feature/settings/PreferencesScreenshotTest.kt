@@ -1,5 +1,7 @@
 package pt.aguiarvieira.xmuks.feature.settings
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -42,5 +44,23 @@ class PreferencesScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage("src/test/screenshots/preferences_account.png")
+    }
+
+    @Test
+    fun wallpaper() {
+        // In a room under a global wallpaper: the row, then what its sheet offers.
+        val layers = PrefLayers(mapOf(PrefScope.Account to JsonObject(mapOf("xmuks_wallpaper" to JsonPrimitive("mxc://x/y")))))
+        val entry = ENTRIES.first { it.pref.key == "xmuks_wallpaper" }
+        compose.setContent {
+            XmuksTheme(darkTheme = false, dynamicColor = false) {
+                Surface {
+                    Column {
+                        WallpaperRow(entry, layers, PrefScope.RoomAccount, WallpaperUi())
+                        WallpaperOptions(layers, forRoom = true, WallpaperUi(), onChoose = {}, onDismiss = {})
+                    }
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("src/test/screenshots/preferences_wallpaper.png")
     }
 }

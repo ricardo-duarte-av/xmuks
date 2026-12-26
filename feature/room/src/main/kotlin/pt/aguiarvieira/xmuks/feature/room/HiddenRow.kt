@@ -71,7 +71,7 @@ private fun Header(
     muted: Color,
 ) {
     Row(
-        Modifier.fillMaxWidth(),
+        Modifier.wallpaperPill(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

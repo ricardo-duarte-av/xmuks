@@ -8,6 +8,7 @@ import org.junit.Test
 import pt.aguiarvieira.xmuks.core.data.prefs.PrefLayers
 import pt.aguiarvieira.xmuks.core.data.prefs.PrefScope
 import pt.aguiarvieira.xmuks.core.data.prefs.Prefs
+import pt.aguiarvieira.xmuks.core.data.prefs.Wallpaper
 
 class PrefLayersTest {
     private fun layers(vararg scopes: Pair<PrefScope, Map<String, Any>>) =
@@ -57,6 +58,22 @@ class PrefLayersTest {
         assertEquals(320, odd.get(Prefs.maxImageWidth))
         assertEquals("default", odd.get(Prefs.roomListStyle))
         assertEquals(480, layers(PrefScope.Account to mapOf(width to 480)).get(Prefs.maxImageWidth))
+    }
+
+    @Test
+    fun `a room's empty wallpaper is none, whatever the global one`() {
+        val key = Prefs.wallpaper.key
+        val synced = PrefScope.Account to mapOf(key to "mxc://x/all")
+        val phone = PrefScope.Device to mapOf(key to "file:///w/all.webp")
+        assertNull(PrefLayers.EMPTY.get(Prefs.wallpaper))
+        assertEquals(Wallpaper.Image("mxc://x/all"), layers(synced).get(Prefs.wallpaper))
+        assertEquals(Wallpaper.Image("file:///w/all.webp"), layers(synced, phone).get(Prefs.wallpaper))
+        assertEquals(Wallpaper.None, layers(synced, phone, PrefScope.RoomAccount to mapOf(key to "")).get(Prefs.wallpaper))
+        // Not a picture we know how to load: as if unset.
+        assertEquals(
+            Wallpaper.Image("mxc://x/all"),
+            layers(synced, PrefScope.RoomAccount to mapOf(key to "https://example.org/a.png")).get(Prefs.wallpaper),
+        )
     }
 
     @Test
