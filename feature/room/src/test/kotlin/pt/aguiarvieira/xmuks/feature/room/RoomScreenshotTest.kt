@@ -212,7 +212,8 @@ class RoomScreenshotTest {
     fun timelineCardsDark() = shoot("room_timeline_cards_dark", dark = true, cards = true) { Screen(timeline.asReversed()) }
 
     // Everything that has no bubble of its own, over a picture with light and dark in it.
-    private val onWallpaper =
+    // Lazy: made only when shown, so its messages don't move the other tests' clock on.
+    private val onWallpaper by lazy {
         listOf(
             TimelineItem.DaySeparator("d", LocalDate.of(2026, 9, 26)),
             state("w1", "@bob:x", "Bob", Change.Joined),
@@ -223,6 +224,7 @@ class RoomScreenshotTest {
             msg(text("🚀", big = true), sender = "@bob:x", name = "Bob"),
             state("w2", "@mod:x", "Mod", Change.Kicked("Spammer", "spam")),
         )
+    }
 
     private fun shootWallpaper(
         name: String,
