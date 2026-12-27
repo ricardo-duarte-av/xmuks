@@ -176,6 +176,7 @@ fun HomeRoute(
                     onOpenSettings = onOpenSettings,
                     onLogout = accountsViewModel::logout,
                     onRename = accountsViewModel::rename,
+                    onSetPush = accountsViewModel::setPush,
                     onPin = { account ->
                         accountsViewModel.pinAccount(account) {
                             Toast.makeText(context, R.string.room_menu_shortcut_unsupported, Toast.LENGTH_SHORT).show()

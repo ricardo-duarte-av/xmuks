@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -23,6 +24,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -154,6 +156,14 @@ class AccountsViewModel
             viewModelScope.launch { accounts.graph(account.id).store.saveName(name) }
         }
 
+        /** Turns push notifications for [account] on or off, on this phone. */
+        fun setPush(
+            account: AccountSummary,
+            on: Boolean,
+        ) {
+            viewModelScope.launch { runCatching { accounts.graph(account.id).pushRegistrar.setEnabled(on) } }
+        }
+
         /** Puts [account] on the home screen: tapping it shows the account, on its room list. */
         fun pinAccount(
             account: AccountSummary,
@@ -173,7 +183,8 @@ class AccountsViewModel
  * The account switcher, from our avatar on the room list: the account shown (its profile a tap
  * away), adding another and xmuks' own settings in its corners, then the other signed-in accounts
  * with what's unread in them (tap to switch). A long press on any account offers logging it out
- * and putting it on the home screen.
+ * and putting it on the home screen. The bell beside the profile button turns the shown account's
+ * notifications on or off; another account with them off shows a crossed-out bell.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -187,6 +198,7 @@ internal fun AccountSheet(
     onLogout: (AccountSummary) -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onRename: (AccountSummary, String) -> Unit = { _, _ -> },
+    onSetPush: (AccountSummary, Boolean) -> Unit = { _, _ -> },
 ) {
     // In the dark the scrim hardly darkens the room list, so the sheet stands out by being lighter.
     val colors = MaterialTheme.colorScheme
@@ -222,6 +234,7 @@ internal fun AccountSheet(
                 onDismiss()
             },
             onRename = onRename,
+            onSetPush = onSetPush,
         )
     }
 }
@@ -237,6 +250,7 @@ internal fun AccountSheetContent(
     onLogout: (AccountSummary) -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onRename: (AccountSummary, String) -> Unit = { _, _ -> },
+    onSetPush: (AccountSummary, Boolean) -> Unit = { _, _ -> },
 ) {
     var loggingOut by remember { mutableStateOf<AccountSummary?>(null) }
     var naming by remember { mutableStateOf<AccountSummary?>(null) }
@@ -247,7 +261,7 @@ internal fun AccountSheetContent(
     Column(modifier.verticalScroll(rememberScrollState())) {
         // The sheet opens half way: the shown account fills that half, down to the divider.
         Box(Modifier.fillMaxWidth().height(halfSheetHeight(navigation))) {
-            state.current?.let { CurrentAccount(it, onOpenProfile, actions) }
+            state.current?.let { CurrentAccount(it, onOpenProfile, actions, onSetPush) }
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 IconButton(onClick = onAddAccount) {
                     Icon(painterResource(R.drawable.ic_person_add), stringResource(R.string.account_add))
@@ -396,6 +410,7 @@ private fun CurrentAccount(
     account: AccountSummary,
     onOpenProfile: (userId: String) -> Unit,
     actions: AccountActions,
+    onSetPush: (AccountSummary, Boolean) -> Unit,
 ) {
     val name = account.profile?.displayName ?: account.login
     val userId = account.profile?.userId
@@ -448,9 +463,26 @@ private fun CurrentAccount(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        if (userId != null) {
-            FilledTonalButton(onClick = { onOpenProfile(userId) }, modifier = Modifier.padding(top = 8.dp)) {
-                Text(stringResource(R.string.account_profile))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(top = 8.dp),
+        ) {
+            if (userId != null) {
+                FilledTonalButton(onClick = { onOpenProfile(userId) }) {
+                    Text(stringResource(R.string.account_profile))
+                }
+            }
+            // Push for this account: on shows a bell, off a crossed-out one.
+            FilledTonalIconToggleButton(
+                checked = account.pushEnabled,
+                onCheckedChange = { onSetPush(account, it) },
+            ) {
+                val bell = if (account.pushEnabled) R.drawable.ic_notifications else R.drawable.ic_notifications_off
+                Icon(
+                    painterResource(bell),
+                    stringResource(R.string.account_push),
+                )
             }
         }
     }
@@ -483,7 +515,19 @@ private fun OtherAccount(
                 overflow = TextOverflow.Ellipsis,
             )
         },
-        trailingContent = { UnreadBadge(level, count, mentionAt = display.mentionAt) },
+        trailingContent = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!account.pushEnabled) {
+                    Icon(
+                        painterResource(R.drawable.ic_notifications_off),
+                        stringResource(R.string.account_push_off),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                UnreadBadge(level, count, mentionAt = display.mentionAt)
+            }
+        },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier =
             Modifier.combinedClickable(

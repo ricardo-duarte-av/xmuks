@@ -53,7 +53,10 @@ class XmuksMessagingService : FirebaseMessagingService() {
         // FCM gives this call its own thread and a few seconds: done in place, then it may let us go.
         val line =
             runBlocking {
-                val (graph, sent) = open(sealed) ?: return@runBlocking "undecryptable"
+                val (graph, received) = open(sealed) ?: return@runBlocking "undecryptable"
+                // Push turned off for the account, before gomuks knew: only what clears notifications.
+                val muted = !graph.pushRegistrar.enabled.first()
+                val sent = if (muted) received.copy(messages = emptyList(), invites = emptyList()) else received
                 // People as we call them, before anything rings or shows.
                 val opened =
                     sent.personalised(
@@ -72,7 +75,7 @@ class XmuksMessagingService : FirebaseMessagingService() {
                 // Nothing else: the push is the whole message. Opening the room (or the app) catches
                 // it up then, so a push costs only decrypting and showing it.
                 val shown = notifiers.of(graph).show(payload, onScreen)
-                describe(graph.id, opened, rings.size, shown)
+                describe(graph.id, opened, rings.size, shown) + if (muted) " muted" else ""
             }
         // What pushes cost and what they bring (the battery investigation): one line each, in
         // logcat and in a file adb can read (Android/data/…/files), since logcat forgets in an hour.

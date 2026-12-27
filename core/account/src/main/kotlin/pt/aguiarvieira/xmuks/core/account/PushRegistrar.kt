@@ -2,10 +2,14 @@ package pt.aguiarvieira.xmuks.core.account
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
@@ -37,6 +41,11 @@ fun interface PushTokenSource {
  * credentials can deliver to our tokens, which rules out gomuks' own (push.gomuks.app, another
  * project): it's always ours ([GATEWAY]), named, since gomuks sends only through a gateway it's
  * configured with or whitelists. A stock gomuks needs it in `fcm_gateway_whitelist`.
+ *
+ * Push can be turned off for the account ([setEnabled]). gomuks has no command to drop a
+ * registration, so it's sent again expiring now: gomuks pushes only to unexpired ones, and does
+ * the same itself when a gateway says a token is gone. gomuks can't be asked what it has, so
+ * whether it's on is kept here.
  */
 class PushRegistrar(
     private val exec: ExecClient,
@@ -54,28 +63,77 @@ class PushRegistrar(
         ensureRegistered(force = true)
     }
 
-    /** Registers when needed: what gomuks has differs (a new token), never registered, or getting old. */
+    /** Whether gomuks is to push this account's notifications to this device (on unless turned off). */
+    val enabled: Flow<Boolean> = dataStore.data.map { it[ENABLED] != false }.distinctUntilChanged()
+
+    /**
+     * Turns push on or off for this account. Off expires the registration in gomuks (tried again
+     * by [ensureRegistered] if gomuks can't be reached); on registers again at once.
+     */
+    suspend fun setEnabled(on: Boolean) =
+        lock.withLock {
+            dataStore.edit {
+                it[ENABLED] = on
+                it[EXPIRE_PENDING] = !on
+            }
+            if (on) registerLocked(force = true) else expireLocked()
+        }
+
+    /**
+     * Registers when needed: what gomuks has differs (a new token), never registered, or getting
+     * old. With push turned off, finishes expiring the registration instead, if that's still owed.
+     */
     suspend fun ensureRegistered(force: Boolean = false) =
         lock.withLock {
             val prefs = dataStore.data.first()
-            val token = prefs[FCM_TOKEN]
-            if (token == null) {
-                // None yet: Firebase registers, and hands the token to tokenReceived.
-                tokens.request()
-                return@withLock
-            }
-            val data = registration(token).toString()
-            val fresh = clock() - (prefs[REGISTERED_AT] ?: 0) < RENEW_AFTER_MS
-            if (!force && fresh && prefs[REGISTERED] == data) return@withLock
-            if (register(data, deviceId(), key(), expiresAt = clock() + VALID_FOR_MS)) {
-                dataStore.edit {
-                    it[REGISTERED] = data
-                    it[REGISTERED_AT] = clock()
-                    it.remove(LEGACY_TOKEN)
-                    it.remove(LEGACY_GATEWAY)
-                }
+            when {
+                prefs[ENABLED] != false -> registerLocked(force)
+                prefs[EXPIRE_PENDING] == true -> expireLocked()
+                else -> Unit
             }
         }
+
+    private suspend fun registerLocked(force: Boolean) {
+        val prefs = dataStore.data.first()
+        val token = prefs[FCM_TOKEN]
+        if (token == null) {
+            // None yet: Firebase registers, and hands the token to tokenReceived.
+            tokens.request()
+            return
+        }
+        val data = registration(token).toString()
+        val fresh = clock() - (prefs[REGISTERED_AT] ?: 0) < RENEW_AFTER_MS
+        if (!force && fresh && prefs[REGISTERED] == data) return
+        if (register(data, deviceId(), key(), expiresAt = clock() + VALID_FOR_MS)) {
+            dataStore.edit {
+                it[REGISTERED] = data
+                it[REGISTERED_AT] = clock()
+                it.remove(LEGACY_TOKEN)
+                it.remove(LEGACY_GATEWAY)
+            }
+        }
+    }
+
+    /**
+     * Sends gomuks the registration it has, expiring now (in seconds, never 0: gomuks reads 0 as
+     * unset and gives it a week). Done once gomuks has it, or when it never had one.
+     */
+    private suspend fun expireLocked() {
+        val data = registeredData()
+        val key = pushKey()
+        if (data == null || key == null || register(data, deviceId(), key, expiresAt = clock())) {
+            dataStore.edit {
+                it.remove(EXPIRE_PENDING)
+                it.remove(REGISTERED_AT)
+            }
+        }
+    }
+
+    /** The registration's `data` as gomuks has it (a plain token, from before the object form). */
+    private suspend fun registeredData(): String? {
+        val prefs = dataStore.data.first()
+        return prefs[REGISTERED] ?: prefs[LEGACY_TOKEN]?.let { JsonPrimitive(it).toString() }
+    }
 
     private fun registration(token: String) =
         buildJsonObject {
@@ -90,9 +148,7 @@ class PushRegistrar(
 
     /** Logging out: expire this device's registration (best effort: gomuks may be unreachable). */
     override suspend fun beforeLogout() {
-        val prefs = dataStore.data.first()
-        // Re-sent as gomuks has it (a plain token, from before the object form).
-        val data = prefs[REGISTERED] ?: prefs[LEGACY_TOKEN]?.let { JsonPrimitive(it).toString() } ?: return
+        val data = registeredData() ?: return
         val key = pushKey() ?: return
         withTimeoutOrNull(LOGOUT_TIMEOUT_MS) { register(data, deviceId(), key, expiresAt = clock()) }
     }
@@ -103,6 +159,9 @@ class PushRegistrar(
             it.remove(REGISTERED)
             it.remove(LEGACY_TOKEN)
             it.remove(REGISTERED_AT)
+            // A new login starts with push on.
+            it.remove(ENABLED)
+            it.remove(EXPIRE_PENDING)
         }
     }
 
@@ -158,6 +217,12 @@ class PushRegistrar(
         /** Our push gateway: the one with our Firebase project's credentials. */
         const val GATEWAY = "push.aguiarvieira.pt"
         val REGISTERED_AT = longPreferencesKey("registered_at")
+
+        /** Push turned off for this account (absent: on). */
+        val ENABLED = booleanPreferencesKey("push_enabled")
+
+        /** Turned off, but gomuks hasn't yet been told to expire the registration. */
+        val EXPIRE_PENDING = booleanPreferencesKey("expire_pending")
         const val KEY_BYTES = 32
         const val MS_PER_SECOND = 1000
         const val DAY_MS = 24L * 60 * 60 * 1000

@@ -37,6 +37,8 @@ data class AccountSummary(
     val unread: Unread,
     /** The name the user gave it, for its notifications to say whose they are; null when none. */
     val name: String? = null,
+    /** Whether its notifications are pushed to this phone (off: turned off for this account). */
+    val pushEnabled: Boolean = true,
 )
 
 /** Sets an account's graph going when it's built (its stream, shortcuts, notifications…). */
@@ -115,7 +117,12 @@ class Accounts(
 
     private fun summary(graph: AccountGraph): Flow<AccountSummary> {
         val rooms = graph.roomListRepository
-        return combine(rooms.ownProfile(), rooms.tabBadges(), graph.store.name) { profile, badges, name ->
+        return combine(
+            rooms.ownProfile(),
+            rooms.tabBadges(),
+            graph.store.name,
+            graph.pushRegistrar.enabled,
+        ) { profile, badges, name, push ->
             val credentials = graph.store.credentials()
             val login = credentials?.let { "${it.username} · ${it.serverUrl.host}" }.orEmpty()
             val server =
@@ -123,7 +130,15 @@ class Accounts(
                     ?.serverUrl
                     ?.let { url -> url.host + url.encodedPath.trimEnd('/') }
                     .orEmpty()
-            AccountSummary(graph.id, profile, login, server = server, unread = badges.chats, name = name)
+            AccountSummary(
+                graph.id,
+                profile,
+                login,
+                server = server,
+                unread = badges.chats,
+                name = name,
+                pushEnabled = push,
+            )
         }
     }
 
