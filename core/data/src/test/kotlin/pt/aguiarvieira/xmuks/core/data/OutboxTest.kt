@@ -44,6 +44,8 @@ class OutboxTest {
         val room: String?,
         val txnId: String,
         val startTs: Long,
+        val command: String = "",
+        val data: JsonElement? = null,
     )
 
     private val calls = mutableListOf<Call>()
@@ -53,8 +55,8 @@ class OutboxTest {
     private val outbox =
         Outbox(
             dao = dao,
-            transport = { _: String, data: JsonElement, txnId: String, startTs: Long ->
-                calls += Call((data.jsonObject["room_id"] as? JsonPrimitive)?.content, txnId, startTs)
+            transport = { command: String, data: JsonElement, txnId: String, startTs: Long ->
+                calls += Call((data.jsonObject["room_id"] as? JsonPrimitive)?.content, txnId, startTs, command, data)
                 answers.removeFirstOrNull() ?: accepted()
             },
             onAccepted = { echoes += it },
@@ -98,6 +100,44 @@ class OutboxTest {
         assertEquals(1, calls.size)
         assertTrue(all().isEmpty())
         assertEquals(listOf(7L), echoes.map { it.rowId })
+    }
+
+    @Test
+    fun `a scheduled message's delay counts from when it reaches gomuks`() {
+        runBlocking {
+            outbox.sendMessage(
+                "!r",
+                buildJsonObject {
+                    put("room_id", JsonPrimitive("!r"))
+                    put("text", JsonPrimitive("later"))
+                },
+                sendAt = now + 3_600_000,
+            )
+        }
+        // Held up offline for ten minutes first.
+        answers = ArrayDeque(listOf(neverConnected()))
+        pass()
+        now += 600_000
+        pass()
+        val sent = calls.last()
+        assertEquals(Outbox.SEND_DELAYED_MESSAGE, sent.command)
+        val data = sent.data!!.jsonObject
+        assertEquals(3_000_000L, (data["delay_ms"] as JsonPrimitive).content.toLong())
+        assertTrue(Outbox.SEND_AT !in data)
+        assertTrue(all().isEmpty())
+    }
+
+    @Test
+    fun `a scheduled message whose time has passed goes almost at once`() {
+        runBlocking {
+            outbox.sendMessage(
+                "!r",
+                buildJsonObject { put("room_id", JsonPrimitive("!r")) },
+                sendAt = now - 5_000,
+            )
+        }
+        pass()
+        assertEquals(1_000L, (calls.single().data!!.jsonObject["delay_ms"] as JsonPrimitive).content.toLong())
     }
 
     @Test

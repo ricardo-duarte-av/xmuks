@@ -109,9 +109,13 @@ internal fun UnderHeader(
     pinned: Int,
     onOpenPins: () -> Unit,
     onClosePins: () -> Unit,
+    /** Messages scheduled here (MSC4140). */
+    scheduled: Int = 0,
+    onOpenSchedule: () -> Unit = {},
 ) {
     if (call != null && onCall != null) CallBanner(call, onCall)
     if (pinned > 0) PinnedBar(pinned, onOpenPins, onClosePins)
+    if (scheduled > 0) ScheduledBar(scheduled, onOpenSchedule)
 }
 
 /** Under the header while the room has a call: what it is, how long it has run, and ways in. */

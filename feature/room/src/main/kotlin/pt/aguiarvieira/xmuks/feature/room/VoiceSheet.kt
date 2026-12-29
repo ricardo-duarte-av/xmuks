@@ -51,6 +51,8 @@ import java.io.File
 internal fun VoiceSheet(
     onSend: (File) -> Unit,
     onDismiss: () -> Unit,
+    /** Holding send schedules it (MSC4140). */
+    schedule: ScheduleUi = ScheduleUi(),
 ) {
     val context = LocalContext.current
     val recorder = remember { VoiceRecorder(context) }
@@ -105,10 +107,23 @@ internal fun VoiceSheet(
                             file.delete()
                             onDismiss()
                         }) { Text(stringResource(R.string.voice_discard)) }
-                        Button(onClick = {
-                            onSend(file)
-                            onDismiss()
-                        }) { Text(stringResource(R.string.send)) }
+                        ScheduleSend(
+                            onSchedule = { at ->
+                                schedule.onScheduleVoice(file, at)
+                                onDismiss()
+                            },
+                            availability = schedule.availability,
+                        ) { hold ->
+                            Button(
+                                onClick =
+                                    hold.click {
+                                        onSend(file)
+                                        onDismiss()
+                                    },
+                                modifier = hold.modifier,
+                                interactionSource = hold.interactionSource,
+                            ) { Text(stringResource(R.string.send)) }
+                        }
                     }
                 }
 

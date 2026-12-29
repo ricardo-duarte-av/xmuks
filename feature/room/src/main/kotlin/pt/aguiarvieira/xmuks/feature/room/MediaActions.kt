@@ -170,6 +170,8 @@ class MediaActions(
         spoiler: Boolean,
         /** The caption's @room pings everyone. */
         mentionRoom: Boolean = false,
+        /** Scheduled for then (MSC4140) rather than sent now. */
+        sendAt: Long? = null,
     ) {
         val draft = _draft.value?.takeIf { !it.sending } ?: return
         _draft.value = draft.copy(sending = true, error = null)
@@ -190,6 +192,7 @@ class MediaActions(
                     spoiler,
                     editing,
                     mentionRoom,
+                    sendAt = sendAt.takeIf { editing == null },
                 )
                 sizing?.cancel()
                 resized.clear()
@@ -252,9 +255,13 @@ class MediaActions(
     }
 
     /** A recording from the voice sheet: straight to the uploads, no preview step. */
-    fun sendVoice(file: File) {
+    fun sendVoice(
+        file: File,
+        /** Scheduled for then (MSC4140) rather than sent now. */
+        sendAt: Long? = null,
+    ) {
         if (refused(RoomFeatures.VOICE, RoomFeatures.VOICE_MIME, file.length())) return
-        sender.send(roomId, preparer.voice(file), "", replyTo(), encrypted())
+        sender.send(roomId, preparer.voice(file), "", replyTo(), encrypted(), sendAt = sendAt)
         onSent()
     }
 

@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import pt.aguiarvieira.xmuks.core.data.media.ImageSize
 import pt.aguiarvieira.xmuks.core.data.media.MediaKind
 import pt.aguiarvieira.xmuks.core.data.rooms.MentionTarget
+import pt.aguiarvieira.xmuks.core.data.scheduled.Scheduling
 import pt.aguiarvieira.xmuks.core.data.timeline.Limit
 import pt.aguiarvieira.xmuks.core.data.timeline.MediaIssue
 import pt.aguiarvieira.xmuks.core.designsystem.theme.XmuksTheme
@@ -78,6 +79,8 @@ internal fun MediaSendScreen(
     onLimit: (Limit) -> Unit = {},
     /** Completing @people and #rooms in the caption, as in the composer; null for none. */
     mentions: CaptionMentions? = null,
+    /** Holding send schedules it (MSC4140). */
+    schedule: ScheduleUi = ScheduleUi(),
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -86,7 +89,7 @@ internal fun MediaSendScreen(
         // Dark whatever the app's theme: media reads best on black, and the controls must too.
         XmuksTheme(
             darkTheme = true
-        ) { MediaSendContent(draft, onChoose, onSend, onDismiss, network, onLimit, mentions) }
+        ) { MediaSendContent(draft, onChoose, onSend, onDismiss, network, onLimit, mentions, schedule) }
     }
 }
 
@@ -99,6 +102,7 @@ private fun MediaSendContent(
     network: String?,
     onLimit: (Limit) -> Unit,
     mentions: CaptionMentions?,
+    schedule: ScheduleUi,
 ) {
     val caption = rememberTextFieldState(draft.replacing?.caption.orEmpty())
     val scope = rememberCoroutineScope()
@@ -177,25 +181,41 @@ private fun MediaSendContent(
                     shape = RoundedCornerShape(24.dp),
                     modifier = Modifier.weight(1f),
                 )
-                val blocked = draft.blocked?.let(Limit::Media)
-                FilledIconButton(
-                    onClick = {
-                        if (blocked != null) {
-                            onLimit(blocked)
-                        } else {
-                            val text = caption.text.toString()
-                            onSend(text, spoiler, pinging?.take(text) == true)
-                        }
-                    },
-                    enabled = !draft.sending,
-                    modifier = Modifier.size(56.dp).limited(blocked),
-                ) {
-                    if (draft.sending) {
-                        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                    } else {
-                        Icon(painterResource(R.drawable.ic_send), stringResource(R.string.send))
-                    }
+                MediaSendButton(draft, schedule.availability, onLimit) { at ->
+                    val text = caption.text.toString()
+                    val ping = pinging?.take(text) == true
+                    if (at == null) onSend(text, spoiler, ping) else schedule.onScheduleMedia(text, spoiler, ping, at)
                 }
+            }
+        }
+    }
+}
+
+/** Send: a tap sends now ([send] with null), holding asks when. A file the network won't take says why. */
+@Composable
+private fun MediaSendButton(
+    draft: MediaDraft,
+    availability: Scheduling,
+    onLimit: (Limit) -> Unit,
+    send: (sendAt: Long?) -> Unit,
+) {
+    val blocked = draft.blocked?.let(Limit::Media)
+    ScheduleSend(
+        onSchedule = { at -> if (blocked != null) onLimit(blocked) else send(at) },
+        availability = availability,
+        // A new file for one of ours is an edit.
+        refusal = if (draft.replacing != null) R.string.schedule_no_edit else null,
+    ) { hold ->
+        FilledIconButton(
+            onClick = hold.click { if (blocked != null) onLimit(blocked) else send(null) },
+            enabled = !draft.sending,
+            modifier = Modifier.size(56.dp).limited(blocked).then(hold.modifier),
+            interactionSource = hold.interactionSource,
+        ) {
+            if (draft.sending) {
+                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+            } else {
+                Icon(painterResource(R.drawable.ic_send), stringResource(R.string.send))
             }
         }
     }

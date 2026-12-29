@@ -82,6 +82,8 @@ class MediaSender(
         val mentionRoom: Boolean = false,
         /** Sent as a sticker (an `m.sticker` event), not as a picture message. */
         val sticker: Boolean = false,
+        /** Scheduled: when the homeserver sends it (MSC4140); null for now. */
+        val sendAt: Long? = null,
     )
 
     private val sequence = AtomicLong()
@@ -110,6 +112,8 @@ class MediaSender(
         mentionRoom: Boolean = false,
         /** Sent as a sticker (a picture from the keyboard), not as a picture message. */
         sticker: Boolean = false,
+        /** Scheduled for then (MSC4140) rather than sent now. */
+        sendAt: Long? = null,
     ) {
         val part = partOf(media)
         val shown =
@@ -136,6 +140,7 @@ class MediaSender(
                 editing = editing,
                 mentionRoom = mentionRoom,
                 sticker = sticker,
+                sendAt = sendAt,
             ),
         )
     }
@@ -150,9 +155,13 @@ class MediaSender(
         spoiler: Boolean = false,
         /** The caption's @room pings everyone. */
         mentionRoom: Boolean = false,
+        /** Scheduled for then (MSC4140) rather than sent now. */
+        sendAt: Long? = null,
     ) {
         if (media.size < 2) {
-            media.firstOrNull()?.let { send(roomId, it, caption, replyTo, encrypt, spoiler, mentionRoom = mentionRoom) }
+            media.firstOrNull()?.let {
+                send(roomId, it, caption, replyTo, encrypt, spoiler, mentionRoom = mentionRoom, sendAt = sendAt)
+            }
             return
         }
         val parts = media.map(::partOf)
@@ -172,7 +181,16 @@ class MediaSender(
                 gallery = parts,
             )
         start(
-            Upload(shown, media, replyTo, encrypt, spoiler, seq = sequence.incrementAndGet(), mentionRoom = mentionRoom)
+            Upload(
+                shown,
+                media,
+                replyTo,
+                encrypt,
+                spoiler,
+                seq = sequence.incrementAndGet(),
+                mentionRoom = mentionRoom,
+                sendAt = sendAt,
+            ),
         )
     }
 
@@ -252,7 +270,7 @@ class MediaSender(
                     mentionRoom = upload.mentionRoom,
                 )
             }
-        outbox.sendMessage(roomId, params)
+        outbox.sendMessage(roomId, params, upload.sendAt)
     }
 
     /** One file (and its thumbnail) up through gomuks: the message content to send it with. */

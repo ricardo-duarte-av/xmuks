@@ -77,6 +77,7 @@ import pt.aguiarvieira.xmuks.core.data.rooms.RoomListActions
 import pt.aguiarvieira.xmuks.core.data.rooms.RoomListRepository
 import pt.aguiarvieira.xmuks.core.data.rooms.RoomShortcuts
 import pt.aguiarvieira.xmuks.core.data.rooms.SpaceEditRepository
+import pt.aguiarvieira.xmuks.core.data.scheduled.ScheduledMessages
 import pt.aguiarvieira.xmuks.core.data.sync.SyncIngestor
 import pt.aguiarvieira.xmuks.core.data.timeline.CodeThemes
 import pt.aguiarvieira.xmuks.core.data.timeline.DraftStore
@@ -236,6 +237,9 @@ object DataModule {
 
     @Provides
     fun wallpapers(graph: AccountGraph): Wallpapers = graph.wallpapers
+
+    @Provides
+    fun scheduledMessages(graph: AccountGraph): ScheduledMessages = graph.scheduledMessages
 
     @Provides
     fun mediaUrls(graph: AccountGraph): MediaUrls = graph.mediaUrls

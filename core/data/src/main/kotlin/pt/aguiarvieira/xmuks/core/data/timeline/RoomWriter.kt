@@ -39,6 +39,8 @@ class RoomWriter(
         previews: List<BundledPreview> = emptyList(),
         /** Ping everyone here (`m.mentions.room`): the text says @room and we chose to. */
         mentionRoom: Boolean = false,
+        /** Scheduled: when the homeserver sends it (MSC4140); null for now. Not for edits. */
+        sendAt: Long? = null,
     ) {
         val params = messageParams(roomId, text, replyTo, editing, mentionRoom = mentionRoom)
         val bundled =
@@ -47,7 +49,7 @@ class RoomWriter(
             } else {
                 JsonObject(params + ("url_previews" to JsonArray(previews.map { it.json })))
             }
-        outbox.sendMessage(roomId, bundled)
+        outbox.sendMessage(roomId, bundled, sendAt.takeIf { editing == null })
     }
 
     /**

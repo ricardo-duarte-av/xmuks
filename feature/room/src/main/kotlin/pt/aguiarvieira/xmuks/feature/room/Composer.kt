@@ -87,6 +87,8 @@ internal fun ComposerCard(
     onSendMedia: (android.net.Uri, fromKeyboard: Boolean) -> Unit = { _, _ -> },
     /** The longest message the bridged network takes: a count shows near it, and sending past it is dimmed. */
     maxLength: Int? = null,
+    /** Holding send schedules the message (MSC4140). */
+    schedule: ScheduleUi = ScheduleUi(),
 ) {
     val colors = MaterialTheme.colorScheme
     val mediaReceiver = rememberMediaReceiver(onSendMedia)
@@ -187,16 +189,23 @@ internal fun ComposerCard(
                         modifier = Modifier.align(Alignment.CenterVertically).padding(end = 4.dp),
                     )
                 }
-                // Too long for the network: still tappable, so sending can say why.
-                FilledIconButton(
-                    onClick = onSend,
-                    enabled = state.text.isNotBlank() || mode.editsCaption,
-                    modifier = Modifier.alpha(if (over) DISABLED_ALPHA else 1f),
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_send),
-                        contentDescription = stringResource(R.string.send),
-                    )
+                // Too long for the network: still tappable, so sending can say why. Held: sent later.
+                ScheduleSend(
+                    onSchedule = schedule.onSchedule,
+                    availability = schedule.availability,
+                    refusal = if (mode is ComposeMode.Edit) R.string.schedule_no_edit else null,
+                ) { hold ->
+                    FilledIconButton(
+                        onClick = hold.click(onSend),
+                        enabled = state.text.isNotBlank() || mode.editsCaption,
+                        modifier = Modifier.alpha(if (over) DISABLED_ALPHA else 1f).then(hold.modifier),
+                        interactionSource = hold.interactionSource,
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_send),
+                            contentDescription = stringResource(R.string.send),
+                        )
+                    }
                 }
             }
         }

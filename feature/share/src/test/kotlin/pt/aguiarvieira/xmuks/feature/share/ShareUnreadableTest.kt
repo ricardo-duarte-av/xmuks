@@ -25,7 +25,7 @@ class ShareUnreadableTest {
                     gallery = false,
                     onChangeRoom = {},
                     onRemove = {},
-                    onSend = {},
+                    onSend = { _, _ -> },
                     onBack = {},
                     onAllowPhotos = onAllowPhotos,
                 )

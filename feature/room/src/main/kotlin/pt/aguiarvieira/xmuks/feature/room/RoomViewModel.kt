@@ -50,6 +50,7 @@ import pt.aguiarvieira.xmuks.core.data.roominfo.SendBlock
 import pt.aguiarvieira.xmuks.core.data.rooms.MentionTargets
 import pt.aguiarvieira.xmuks.core.data.rooms.RoomListRepository
 import pt.aguiarvieira.xmuks.core.data.rooms.RoomSummary
+import pt.aguiarvieira.xmuks.core.data.scheduled.ScheduledMessages
 import pt.aguiarvieira.xmuks.core.data.timeline.BridgeInfo
 import pt.aguiarvieira.xmuks.core.data.timeline.CodeThemes
 import pt.aguiarvieira.xmuks.core.data.timeline.DraftStore
@@ -92,6 +93,7 @@ class RoomViewModel
         private val roomCalls: RoomCalls,
         private val preferences: PreferenceStore,
         wallpapers: Wallpapers,
+        scheduledMessages: ScheduledMessages,
         /** Code blocks' colours, as gomuks serves them for its `code_block_theme`. */
         val codeThemes: CodeThemes,
         /** The account this room is seen (and written in) as. */
@@ -259,6 +261,9 @@ class RoomViewModel
         /** A command refused before it was sent (hide fingerprint: no bot commands). */
         val refusal = OneShot<Int>()
 
+        /** Messages scheduled here (MSC4140): listing, cancelling, moving them. */
+        val scheduled = ScheduleActions(viewModelScope, roomId, scheduledMessages, WHILE_VISIBLE)
+
         /** Our per-message profiles here, and which one messages go out as. */
         val personas = PersonaActions(viewModelScope, roomId, profiles, rooms.ownProfile(), WHILE_VISIBLE)
 
@@ -362,14 +367,17 @@ class RoomViewModel
         /** Slash commands usable in this room (gomuks' built-ins, text prefixes, the room's bots). */
         val commands: StateFlow<List<BotCommand>> = session.commands.stateIn(viewModelScope, WHILE_VISIBLE, emptyList())
 
-        /** Hands the draft to the outbox (it survives the app dying) and clears the field. */
-        fun send() {
+        /**
+         * Hands the draft to the outbox (it survives the app dying) and clears the field; with
+         * [sendAt], the homeserver sends it then (MSC4140).
+         */
+        fun send(sendAt: Long? = null) {
             mentions.swapLastSmiley()
             val text = draft.text.toString().trim()
             val mode = modes.mode.value
             // A caption may go: an empty one is an edit too.
             val captioned = mode.editsCaption
-            if (text.isEmpty() && !captioned) return
+            if ((text.isEmpty() && !captioned) || refusal.refusesSchedule(sendAt, mode, text, commands.value)) return
             if (sendCommand(text)) return
             features.value?.limitOf(mode, text)?.let {
                 limited.show(it)
@@ -385,7 +393,13 @@ class RoomViewModel
             viewModelScope.launch {
                 when (mode) {
                     ComposeMode.New, is ComposeMode.Reply -> {
-                        session.writer.send(outgoing, replyTo = replyTo, previews = previews, mentionRoom = mentionRoom)
+                        session.writer.send(
+                            outgoing,
+                            replyTo = replyTo,
+                            previews = previews,
+                            mentionRoom = mentionRoom,
+                            sendAt = sendAt,
+                        )
                     }
 
                     is ComposeMode.Edit -> {
@@ -497,6 +511,8 @@ class RoomViewModel
 
         init {
             viewModelScope.launch { session.open() }
+            // gomuks doesn't say when a scheduled message goes out: ask on each open.
+            if (!preview) scheduled.refresh()
             // Sync only reports call changes: a call already going on is found by looking.
             if (thread == null) viewModelScope.launch { roomCalls.load(roomId) }
             thread?.let { viewModelScope.launch { it.open() } }
@@ -557,3 +573,28 @@ data class ContextView(
     val items: List<TimelineItem>?,
     val failed: Boolean = false,
 )
+
+/** Says why the draft can't be scheduled for [sendAt] (an edit, a structured command), if it can't. */
+private fun OneShot<Int>.refusesSchedule(
+    sendAt: Long?,
+    mode: ComposeMode,
+    text: String,
+    commands: List<BotCommand>,
+): Boolean {
+    if (sendAt == null) return false
+    val why =
+        when {
+            mode is ComposeMode.Edit -> R.string.schedule_no_edit
+
+            text.startsWith("/") && !text.startsWith("//") &&
+                CommandParser
+                    .match(
+                        text,
+                        commands
+                    )?.takeUnless { it.textPrefix } != null -> R.string.schedule_no_command
+
+            else -> return false
+        }
+    show(why)
+    return true
+}

@@ -41,6 +41,7 @@ import pt.aguiarvieira.xmuks.core.data.media.SizeOption
 import pt.aguiarvieira.xmuks.core.data.prefs.Prefs
 import pt.aguiarvieira.xmuks.core.data.roominfo.SendBlock
 import pt.aguiarvieira.xmuks.core.data.rooms.RoomSummary
+import pt.aguiarvieira.xmuks.core.data.scheduled.Scheduling
 import pt.aguiarvieira.xmuks.core.data.timeline.MediaForwarder
 import pt.aguiarvieira.xmuks.core.data.timeline.RoomSession
 import pt.aguiarvieira.xmuks.core.designsystem.component.ViewerMedia
@@ -130,6 +131,20 @@ class ShareViewModel
         val account: StateFlow<String> = _account.asStateFlow()
 
         private val graph get() = accounts.graph(_account.value)
+
+        /** Whether the [account] can schedule messages (MSC4140): holding Send asks when. */
+        val scheduling: StateFlow<Scheduling> =
+            _account
+                .flatMapLatest { id ->
+                    val scheduled = accounts.graph(id).scheduledMessages
+                    // Asked once per account: a gomuks without the commands says so up front.
+                    if (scheduled.availability.value ==
+                        Scheduling.Unknown
+                    ) {
+                        viewModelScope.launch { scheduled.refresh() }
+                    }
+                    scheduled.availability
+                }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Scheduling.Unknown)
 
         /** Forwarding a message or its media, not sharing files from another app. */
         val forwarding: Boolean = request.forward != null || request.message != null
@@ -332,63 +347,100 @@ class ShareViewModel
         /**
          * Sends every file with its caption (in order, each its own message) or, as a [gallery],
          * all in one message with its one caption; with no files, puts the text in the room's
-         * composer. The result is the room, to open.
+         * composer. With [sendAt], it's all scheduled for then (MSC4140), text included. The result
+         * is the room, to open.
          */
-        suspend fun send(captions: Map<String, ShareCaption>): String? {
+        suspend fun send(
+            captions: Map<String, ShareCaption>,
+            sendAt: Long? = null,
+        ): String? {
             val roomId = _room.value ?: return null
             val sender = graph.mediaSender
-            val forward = request.forward
-            if (forward != null) {
-                val from = forward.roomId ?: return null
-                val event = forward.eventId ?: return null
-                val caption = captionOf(captions[FORWARDED])
-                val ping = captions[FORWARDED]?.mentionRoom == true
-                val size = _size.value
-                val local = downloaded
-                if (size == ImageSize.Original || local == null) {
-                    return roomId.takeIf { forwarder.forward(from, event, forward.index, roomId, caption, ping) }
-                }
-                val encrypted = rooms.value?.firstOrNull { it.roomId == roomId }?.encrypted == true
-                return runCatching { preparer.prepare(local, resized[size] ?: preparer.resized(local, size)) }
-                    .getOrNull()
-                    ?.let { prepared ->
-                        sender.send(roomId, prepared, caption, null, encrypted, mentionRoom = ping)
-                        roomId
-                    }
-            }
+            request.forward?.let { return sendForwarded(it, roomId, captions, sendAt) }
             val files = _items.value.orEmpty()
-            if (files.isEmpty()) {
-                text?.let { graph.drafts.save(roomId, it) }
-                return roomId
-            }
             val encrypted = rooms.value?.firstOrNull { it.roomId == roomId }?.encrypted == true
-            if (gallery.value) {
-                val prepared = files.mapNotNull { runCatching { preparer.prepare(it.file) }.getOrNull() }
-                val caption = captions[GALLERY_CAPTION]
-                sender.sendGallery(
-                    roomId,
-                    prepared,
-                    captionOf(caption),
-                    null,
-                    encrypted,
-                    mentionRoom = caption?.mentionRoom == true,
-                )
-                return roomId
-            }
-            files.forEach { item ->
-                runCatching { preparer.prepare(item.file) }.onSuccess { prepared ->
-                    val caption = captions[item.id]
-                    sender.send(
+            when {
+                files.isEmpty() -> {
+                    // Text alone: into the room's composer, or (scheduled) straight to the outbox.
+                    val shared = text
+                    if (shared != null && sendAt != null) {
+                        graph.roomSessions
+                            .open(roomId)
+                            .writer
+                            .send(shared, sendAt = sendAt)
+                    } else if (shared != null) {
+                        graph.drafts.save(roomId, shared)
+                    }
+                }
+
+                gallery.value -> {
+                    val prepared = files.mapNotNull { runCatching { preparer.prepare(it.file) }.getOrNull() }
+                    val caption = captions[GALLERY_CAPTION]
+                    sender.sendGallery(
                         roomId,
                         prepared,
                         captionOf(caption),
                         null,
                         encrypted,
                         mentionRoom = caption?.mentionRoom == true,
+                        sendAt = sendAt,
                     )
+                }
+
+                else -> {
+                    files.forEach { item ->
+                        runCatching { preparer.prepare(item.file) }.onSuccess { prepared ->
+                            val caption = captions[item.id]
+                            sender.send(
+                                roomId,
+                                prepared,
+                                captionOf(caption),
+                                null,
+                                encrypted,
+                                mentionRoom = caption?.mentionRoom == true,
+                                sendAt = sendAt,
+                            )
+                        }
+                    }
                 }
             }
             return roomId
+        }
+
+        /** A forwarded file, with its own caption: the same upload, or (at a smaller size) a new one. */
+        private suspend fun sendForwarded(
+            forward: ViewerMedia,
+            roomId: String,
+            captions: Map<String, ShareCaption>,
+            sendAt: Long?,
+        ): String? {
+            val sender = graph.mediaSender
+            val from = forward.roomId ?: return null
+            val event = forward.eventId ?: return null
+            val caption = captionOf(captions[FORWARDED])
+            val ping = captions[FORWARDED]?.mentionRoom == true
+            val size = _size.value
+            val local = downloaded
+            if (size == ImageSize.Original || local == null) {
+                return roomId.takeIf {
+                    forwarder.forward(
+                        from,
+                        event,
+                        forward.index,
+                        roomId,
+                        caption,
+                        ping,
+                        sendAt
+                    )
+                }
+            }
+            val encrypted = rooms.value?.firstOrNull { it.roomId == roomId }?.encrypted == true
+            return runCatching { preparer.prepare(local, resized[size] ?: preparer.resized(local, size)) }
+                .getOrNull()
+                ?.let { prepared ->
+                    sender.send(roomId, prepared, caption, null, encrypted, mentionRoom = ping, sendAt = sendAt)
+                    roomId
+                }
         }
 
         /** A caption as it's sent: trimmed, our custom emoji's `:shortcode:`s expanded. */

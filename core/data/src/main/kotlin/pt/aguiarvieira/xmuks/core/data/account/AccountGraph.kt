@@ -63,6 +63,7 @@ import pt.aguiarvieira.xmuks.core.data.rooms.RoomListActions
 import pt.aguiarvieira.xmuks.core.data.rooms.RoomListRepository
 import pt.aguiarvieira.xmuks.core.data.rooms.RoomShortcuts
 import pt.aguiarvieira.xmuks.core.data.rooms.SpaceEditRepository
+import pt.aguiarvieira.xmuks.core.data.scheduled.ScheduledMessages
 import pt.aguiarvieira.xmuks.core.data.sync.MemberStore
 import pt.aguiarvieira.xmuks.core.data.sync.SyncIngestor
 import pt.aguiarvieira.xmuks.core.data.timeline.CodeThemes
@@ -207,6 +208,9 @@ class AccountGraph(
     }
 
     val mediaSender by lazy { MediaSender(mediaUploader, outbox, scope) }
+
+    /** Messages the homeserver sends later (MSC4140, through xmuks' gomuks fork). */
+    val scheduledMessages by lazy { ScheduledMessages(exec, outbox, scope) }
 
     val mediaForwarder by lazy { MediaForwarder(exec, outbox) }
 

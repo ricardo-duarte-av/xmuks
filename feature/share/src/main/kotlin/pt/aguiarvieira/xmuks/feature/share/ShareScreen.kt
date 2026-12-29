@@ -79,6 +79,7 @@ import pt.aguiarvieira.xmuks.core.data.media.MediaKind
 import pt.aguiarvieira.xmuks.core.data.media.SizeOption
 import pt.aguiarvieira.xmuks.core.data.roominfo.SendBlock
 import pt.aguiarvieira.xmuks.core.data.rooms.RoomSummary
+import pt.aguiarvieira.xmuks.core.data.scheduled.Scheduling
 import pt.aguiarvieira.xmuks.core.designsystem.component.NetworkBadge
 import pt.aguiarvieira.xmuks.core.designsystem.component.RoomAvatar
 import pt.aguiarvieira.xmuks.core.designsystem.component.ScreenBody
@@ -91,6 +92,7 @@ import pt.aguiarvieira.xmuks.feature.room.MentionHintsUi
 import pt.aguiarvieira.xmuks.feature.room.RoomPing
 import pt.aguiarvieira.xmuks.feature.room.RoomPingChip
 import pt.aguiarvieira.xmuks.feature.room.RoomPingUi
+import pt.aguiarvieira.xmuks.feature.room.ScheduleSend
 
 /**
  * Something shared to xmuks from another app: pick a room (unless it was shared straight to
@@ -119,6 +121,7 @@ fun ShareRoute(
     val choices by viewModel.choices.collectAsStateWithLifecycle()
     val account by viewModel.account.collectAsStateWithLifecycle()
     val captionMentions by viewModel.captionMentions.collectAsStateWithLifecycle()
+    val scheduling by viewModel.scheduling.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val chosen = room?.let { id -> rooms?.firstOrNull { it.roomId == id } }
@@ -184,11 +187,12 @@ fun ShareRoute(
             onRemove = viewModel::remove,
             sizes = Sizes(sizes, size, viewModel::chooseSize).takeIf { sizes.size > 1 },
             sending = sending,
-            onSend = { captions ->
+            scheduling = scheduling,
+            onSend = { captions, sendAt ->
                 if (!sending) {
                     sending = true
                     scope.launch {
-                        val sent = viewModel.send(captions)
+                        val sent = viewModel.send(captions, sendAt)
                         // Sent as an account not shown: it's shown, with the room open.
                         val elsewhere = sent?.let(viewModel::elsewhere)
                         if (elsewhere == null) {
@@ -368,7 +372,8 @@ internal fun CaptionScreen(
     gallery: Boolean,
     onChangeRoom: () -> Unit,
     onRemove: (String) -> Unit,
-    onSend: (Map<String, ShareCaption>) -> Unit,
+    /** The captions, sent now (null) or scheduled for then (MSC4140, from holding Send). */
+    onSend: (Map<String, ShareCaption>, sendAt: Long?) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     /** A forwarded picture's sizes to choose from; null when there's no choice. */
@@ -379,6 +384,8 @@ internal fun CaptionScreen(
     mentions: CaptionMentions? = null,
     /** Asks to read the phone's photos, when that's what an unreadable file needs; null when it isn't. */
     onAllowPhotos: (() -> Unit)? = null,
+    /** Whether the account can schedule: holding Send asks when, or says why it can't. */
+    scheduling: Scheduling = Scheduling.Unknown,
 ) {
     // Captions by item; the shared text starts as the first one's.
     val captions = remember { mutableStateMapOf<String, TextFieldState>() }
@@ -410,27 +417,32 @@ internal fun CaptionScreen(
         },
         floatingActionButton = {
             if (sendable(items, text)) {
-                ExtendedFloatingActionButton(
-                    onClick = {
-                        onSend(
-                            if (gallery) {
-                                mapOf(ShareViewModel.GALLERY_CAPTION to captionOf(galleryCaption))
-                            } else {
-                                captions.mapValues { captionOf(it.value) }
-                            },
-                        )
-                    },
-                    icon = {
-                        if (sending) {
-                            CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                val send = { sendAt: Long? ->
+                    onSend(
+                        if (gallery) {
+                            mapOf(ShareViewModel.GALLERY_CAPTION to captionOf(galleryCaption))
                         } else {
-                            Icon(painterResource(R.drawable.ic_send), null)
-                        }
-                    },
-                    text = { Text(stringResource(R.string.share_send)) },
-                    expanded = !sending,
-                    modifier = Modifier.imePadding(),
-                )
+                            captions.mapValues { captionOf(it.value) }
+                        },
+                        sendAt,
+                    )
+                }
+                ScheduleSend(onSchedule = { at -> send(at) }, availability = scheduling) { hold ->
+                    ExtendedFloatingActionButton(
+                        onClick = hold.click { send(null) },
+                        icon = {
+                            if (sending) {
+                                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(painterResource(R.drawable.ic_send), null)
+                            }
+                        },
+                        text = { Text(stringResource(R.string.share_send)) },
+                        expanded = !sending,
+                        modifier = Modifier.imePadding().then(hold.modifier),
+                        interactionSource = hold.interactionSource,
+                    )
+                }
             }
         },
     ) { padding ->

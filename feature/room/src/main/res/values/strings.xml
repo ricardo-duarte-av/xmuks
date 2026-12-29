@@ -399,4 +399,40 @@
         <item quantity="other">Translating this needs languages that aren\'t on this phone yet: about %1$d MB, downloaded once. Messages are translated on the phone, never sent anywhere. Google gets usage data, such as the languages used and the phone\'s model.</item>
     </plurals>
     <string name="translate_download_action">Download</string>
+    <!-- Scheduled messages (MSC4140 delayed events) -->
+    <string name="schedule_hold">Schedule</string>
+    <string name="schedule_no_gomuks">This account\'s gomuks can\'t schedule messages: it needs a build with scheduled messages</string>
+    <string name="schedule_no_server">This account\'s homeserver doesn\'t support scheduled messages</string>
+    <string name="schedule_no_edit">Edits can\'t be scheduled</string>
+    <string name="schedule_no_command">Commands can\'t be scheduled</string>
+    <string name="schedule_title">Send later</string>
+    <string name="schedule_move_title">Change when it\'s sent</string>
+    <string name="schedule_move">Change</string>
+    <string name="schedule_sends_in">Sends in %1$s</string>
+    <string name="schedule_past">That time has already passed</string>
+    <string name="schedule_ok">OK</string>
+    <string name="schedule_pick_time">Send at</string>
+    <string name="schedule_in_hour">In 1 hour</string>
+    <string name="schedule_in_three_hours">In 3 hours</string>
+    <string name="schedule_tonight">Tonight, %1$s</string>
+    <string name="schedule_tomorrow">Tomorrow, %1$s</string>
+    <string name="scheduled_messages">Scheduled messages</string>
+    <string name="scheduled_none">Nothing scheduled here</string>
+    <plurals name="scheduled_count">
+        <item quantity="one">%1$d scheduled message</item>
+        <item quantity="other">%1$d scheduled messages</item>
+    </plurals>
+    <string name="scheduled_options">Options</string>
+    <string name="scheduled_send_now">Send now</string>
+    <string name="scheduled_move">Change time</string>
+    <string name="scheduled_cancel">Don\'t send</string>
+    <string name="scheduled_failed">Not scheduled: %1$s</string>
+    <string name="scheduled_scheduling">Scheduling…</string>
+    <string name="scheduled_retry">Try again</string>
+    <string name="scheduled_discard">Discard</string>
+    <string name="scheduled_at_in">%1$s · in %2$s</string>
+    <string name="scheduled_at_due">%1$s · going out now</string>
+    <string name="scheduled_in_thread">%1$s · in a thread</string>
+    <string name="scheduled_unreadable">Encrypted message</string>
+    <string name="scheduled_sticker">Sticker</string>
 </resources>

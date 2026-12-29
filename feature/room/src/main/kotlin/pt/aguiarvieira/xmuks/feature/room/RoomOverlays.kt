@@ -74,6 +74,9 @@ internal class OverlayState {
     /** The pinned messages' list. */
     var pinsShown by mutableStateOf(false)
 
+    /** The room's scheduled messages, listed. */
+    var scheduledShown by mutableStateOf(false)
+
     /** A message was opened from the pinned list: back returns to the list. */
     var backToPins by mutableStateOf(false)
     var deleting by mutableStateOf<TimelineItem.Message?>(null)
@@ -351,9 +354,12 @@ private fun ComposerOverlays(
             composer.captionMentions?.let { start ->
                 CaptionMentions(start, composer.mentions.avatar, composer.captionPing)
             },
+            composer.schedule,
         )
     }
-    if (state.recordingVoice) VoiceSheet(composer.onSendVoice) { state.recordingVoice = false }
+    if (state.recordingVoice) {
+        VoiceSheet(composer.onSendVoice, { state.recordingVoice = false }, composer.schedule)
+    }
     if (state.pickingLocation) LocationPicker(composer.onSendLocation) { state.pickingLocation = false }
     if (state.writingPoll) {
         val features = composer.features

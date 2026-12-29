@@ -53,7 +53,7 @@ class ShareScreenshotTest {
                     gallery = gallery,
                     onChangeRoom = {},
                     onRemove = {},
-                    onSend = {},
+                    onSend = { _, _ -> },
                     onBack = {},
                 )
             }

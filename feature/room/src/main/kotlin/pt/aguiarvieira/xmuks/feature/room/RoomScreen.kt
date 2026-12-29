@@ -89,6 +89,7 @@ import pt.aguiarvieira.xmuks.core.data.prefs.Prefs
 import pt.aguiarvieira.xmuks.core.data.roominfo.RoomPermissions
 import pt.aguiarvieira.xmuks.core.data.roominfo.SendBlock
 import pt.aguiarvieira.xmuks.core.data.rooms.RoomSummary
+import pt.aguiarvieira.xmuks.core.data.scheduled.Scheduling
 import pt.aguiarvieira.xmuks.core.data.timeline.BridgeInfo
 import pt.aguiarvieira.xmuks.core.data.timeline.Limit
 import pt.aguiarvieira.xmuks.core.data.timeline.Media
@@ -187,6 +188,10 @@ fun RoomRoute(
     val pinBarShown by viewModel.pins.barShown.collectAsStateWithLifecycle()
     val widgets by viewModel.widgets.collectAsStateWithLifecycle()
     val refusal by viewModel.refusal.value.collectAsStateWithLifecycle()
+    val schedule by viewModel.scheduled.schedule.collectAsStateWithLifecycle()
+    val scheduling by viewModel.scheduled.availability.collectAsStateWithLifecycle()
+    val scheduleProblem by viewModel.scheduled.problem.value
+        .collectAsStateWithLifecycle()
     val buttonPresses by viewModel.buttons.presses.collectAsStateWithLifecycle()
     val resolver =
         remember(viewModel) { MediaResolver(viewModel.media::avatar, viewModel.media::media, viewModel.mediaImages) }
@@ -205,6 +210,12 @@ fun RoomRoute(
         refusal?.let {
             Toast.makeText(androidContext, it, Toast.LENGTH_LONG).show()
             viewModel.refusal.shown()
+        }
+    }
+    LaunchedEffect(scheduleProblem) {
+        scheduleProblem?.let {
+            Toast.makeText(androidContext, it, Toast.LENGTH_LONG).show()
+            viewModel.scheduled.problem.shown()
         }
     }
     LaunchedEffect(limited) {
@@ -377,6 +388,22 @@ fun RoomRoute(
                     sendBlock = sendBlock,
                     permissions = permissions,
                     stickerButton = prefs.get(Prefs.stickerButton),
+                    schedule =
+                        ScheduleUi(
+                            availability = scheduling,
+                            onSchedule = viewModel::send,
+                            onScheduleMedia = { caption, spoiler, mentionRoom, sendAt ->
+                                viewModel.attach.send(
+                                    viewModel.emoji.expandShortcodes(caption),
+                                    spoiler,
+                                    mentionRoom,
+                                    sendAt,
+                                )
+                            },
+                            onScheduleVoice = viewModel.attach::sendVoice,
+                            schedule = schedule,
+                            actions = viewModel.scheduled.takeUnless { preview },
+                        ),
                 ),
             onOpenFully = onOpenFully.takeIf { preview },
             modifier = modifier,
@@ -454,6 +481,8 @@ class ComposerActions(
     val permissions: RoomPermissions = RoomPermissions.Unknown,
     /** Stickers get a button of their own beside the emoji one (xmuks' setting). */
     val stickerButton: Boolean = false,
+    /** Holding send schedules (MSC4140), and what's scheduled here. */
+    val schedule: ScheduleUi = ScheduleUi(),
 ) {
     /** [action], unless this is a preview: then it says why it can't. */
     fun <A, B> unlessReadOnly(action: (A, B) -> Unit): (A, B) -> Unit = unless({ null }, action)
@@ -684,6 +713,7 @@ fun RoomScreen(
     composer.features?.takeIf { limitsShown }?.let { features ->
         NetworkLimitsSheet(features, composer.network) { limitsShown = false }
     }
+    ScheduledSheetHost(overlays, composer.schedule)
     if (overlays.pinsShown) {
         PinnedSheet(pins, resolver, onShow = { eventId ->
             overlays.pinsShown = false
@@ -727,6 +757,8 @@ fun RoomScreen(
                     widgets = widgets.size,
                     onWidgets = widgetsState::showList,
                     account = account,
+                    scheduling = composer.schedule.availability.takeIf { composer.schedule.actions != null },
+                    onShowSchedule = { overlays.scheduledShown = true },
                 )
                 UnderHeader(
                     call,
@@ -735,6 +767,8 @@ fun RoomScreen(
                     pinned = widgetsState.unlessOpen(pins.barCount(inThread)),
                     onOpenPins = { overlays.pinsShown = true },
                     onClosePins = pins.onCloseBar,
+                    scheduled = widgetsState.unlessOpen(composer.schedule.schedule.count),
+                    onOpenSchedule = { overlays.scheduledShown = true },
                 )
             }
         },
@@ -778,6 +812,7 @@ fun RoomScreen(
                             mentions = composer.mentions,
                             onSendMedia = composer.onSendNow,
                             maxLength = composer.features?.maxTextLength,
+                            schedule = composer.schedule,
                         )
                     }
                 }
@@ -842,6 +877,9 @@ private fun HeaderCard(
     widgets: Int = 0,
     onWidgets: () -> Unit = {},
     account: SendingAccount? = null,
+    /** Whether this account can schedule messages; null where there's no list (previews). */
+    scheduling: Scheduling? = null,
+    onShowSchedule: () -> Unit = {},
 ) {
     var menu by remember { mutableStateOf(false) }
     var startSheet by remember { mutableStateOf(false) }
@@ -933,6 +971,10 @@ private fun HeaderCard(
                             onWidgets()
                         },
                     )
+                    ScheduledMenuItem(scheduling) {
+                        menu = false
+                        onShowSchedule()
+                    }
                     if (!inThread) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.room_mentions)) },

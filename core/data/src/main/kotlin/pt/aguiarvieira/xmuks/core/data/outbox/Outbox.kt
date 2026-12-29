@@ -4,11 +4,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
 import pt.aguiarvieira.xmuks.core.account.AccountScoped
 import pt.aguiarvieira.xmuks.core.database.outbox.OutboxDao
 import pt.aguiarvieira.xmuks.core.database.outbox.OutboxEntity
@@ -51,6 +56,10 @@ class Outbox(
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private val attempts = HashMap<String, Int>()
     private var loop: Job? = null
+    private val _accepted = MutableSharedFlow<String>(extraBufferCapacity = ACCEPTED_BUFFER)
+
+    /** The command of each entry gomuks accepted (e.g. a scheduled message is now on the server). */
+    val accepted: SharedFlow<String> = _accepted.asSharedFlow()
 
     /** Starts the sender (idempotent). Unsent entries from a previous run go out first. */
     fun start() {
@@ -68,7 +77,13 @@ class Outbox(
     suspend fun sendMessage(
         roomId: String,
         params: JsonObject,
-    ) = enqueue(roomId, SEND_MESSAGE, params)
+        /** When the homeserver should send it (MSC4140), or null for now. */
+        sendAt: Long? = null,
+    ) = if (sendAt == null) {
+        enqueue(roomId, SEND_MESSAGE, params)
+    } else {
+        enqueue(roomId, SEND_DELAYED_MESSAGE, JsonObject(params + (SEND_AT to JsonPrimitive(sendAt))))
+    }
 
     suspend fun enqueue(
         roomId: String,
@@ -172,7 +187,7 @@ class Outbox(
         // Record the risk before the request leaves: if the app dies mid-request, the entry is
         // treated as possibly sent.
         dao.update(entry.copy(maybeDelivered = true))
-        val params = GomuksJson.parseToJsonElement(entry.params).jsonObject
+        val params = withDelay(entry.command, GomuksJson.parseToJsonElement(entry.params).jsonObject, now)
         return when (val result = transport.execOnce(entry.command, params, entry.txnId, entry.startTs)) {
             is ExecResult.Ok -> {
                 accepted(entry, result)
@@ -196,6 +211,7 @@ class Outbox(
     ): Long? {
         dao.delete(entry.localId)
         attempts.remove(entry.localId)
+        _accepted.tryEmit(entry.command)
         runCatching { GomuksJson.decodeFromJsonElement(Event.serializer(), result.data) }
             .getOrNull()
             ?.let { onAccepted(it) }
@@ -266,6 +282,13 @@ class Outbox(
 
     companion object {
         const val SEND_MESSAGE = "send_message"
+
+        /** gomuks (xmuks' fork): a message the homeserver sends later. */
+        const val SEND_DELAYED_MESSAGE = "send_delayed_message"
+
+        /** A scheduled entry's local target time; turned into `delay_ms` at each attempt. */
+        const val SEND_AT = "xmuks_send_at"
+        private const val ACCEPTED_BUFFER = 8
         internal const val NOTHING_QUEUED = -1L
 
         /** gomuks' limit is 2.5 minutes; margin for clock skew and transit. */
@@ -283,6 +306,23 @@ class Outbox(
 }
 
 private fun newTxnId(newId: () -> String) = "xmuks-${newId()}"
+
+/**
+ * A scheduled message's delay counts from when it reaches gomuks, not from when it was queued: one
+ * held up offline still goes at the chosen time (or straight away, if that has passed).
+ */
+private fun withDelay(
+    command: String,
+    params: JsonObject,
+    now: Long,
+): JsonObject {
+    if (command != Outbox.SEND_DELAYED_MESSAGE) return params
+    val sendAt = (params[Outbox.SEND_AT] as? JsonPrimitive)?.longOrNull ?: now
+    val delay = (sendAt - now).coerceAtLeast(MIN_DELAY)
+    return JsonObject(params - Outbox.SEND_AT + ("delay_ms" to JsonPrimitive(delay)))
+}
+
+private const val MIN_DELAY = 1_000L
 
 /** The request provably never left this device / reached the server. */
 private fun IOException.neverReachedServer() =
