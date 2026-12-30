@@ -200,7 +200,7 @@ class TimelineItemBuilder(
             sendState = event.sendState(),
             editSource = editSourceOf(event, local, content),
             thread = threadOf(event, byEventId, members),
-            threadReplies = maxOf(threadSizes[event.eventId] ?: 0, event.threadCount()),
+            threadReplies = maxOf(threadSizes[event.eventId] ?: 0, event.threadSize()),
             linkPreviews = if (options.showUrlPreviews) linkPreviewsOf(content) else emptyList(),
             mentionsMe = event.sender != me && highlights(event, content, me),
             senderNetwork = senderNetworkOf(profile, perMessage, networks),

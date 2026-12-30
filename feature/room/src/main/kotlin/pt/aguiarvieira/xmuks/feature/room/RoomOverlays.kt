@@ -77,6 +77,9 @@ internal class OverlayState {
     /** The room's scheduled messages, listed. */
     var scheduledShown by mutableStateOf(false)
 
+    /** The room's threads, listed. */
+    var threadsShown by mutableStateOf(false)
+
     /** A message was opened from the pinned list: back returns to the list. */
     var backToPins by mutableStateOf(false)
     var deleting by mutableStateOf<TimelineItem.Message?>(null)

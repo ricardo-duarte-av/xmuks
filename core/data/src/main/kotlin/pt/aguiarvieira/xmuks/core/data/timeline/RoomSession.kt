@@ -309,6 +309,9 @@ class RoomSession(
             { itemsOf(flowOf(it)).first() },
         )
 
+    /** The room's threads, listed from the homeserver. */
+    val threads = RoomThreads(roomId, exec) { itemsOf(flowOf(it)).first() }
+
     /** One of this room's threads, from its root. */
     fun thread(rootId: String) = ThreadTimeline(roomId, rootId, exec, snapshot, events)
 

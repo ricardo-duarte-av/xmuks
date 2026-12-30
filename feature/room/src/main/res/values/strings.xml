@@ -154,6 +154,13 @@
     <string name="pin">Pin</string>
     <string name="unpin">Unpin</string>
     <string name="pinned_messages">Pinned messages</string>
+    <string name="threads">Threads</string>
+    <string name="threads_all">All threads</string>
+    <string name="threads_mine">My threads</string>
+    <string name="threads_none">No threads here yet</string>
+    <string name="threads_none_mine">You haven\'t written in any thread here</string>
+    <string name="threads_failed">Couldn\'t get the threads</string>
+    <string name="threads_retry">Try again</string>
     <string name="widgets">Widgets</string>
     <string name="back_to_room">Back to the room</string>
     <string name="reload_widget">Reload</string>

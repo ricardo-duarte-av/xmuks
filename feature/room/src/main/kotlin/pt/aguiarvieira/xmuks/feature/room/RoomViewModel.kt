@@ -288,6 +288,9 @@ class RoomViewModel
         /** Pinned messages: which, the list, pinning and unpinning. */
         val pins = PinActions(viewModelScope, session, pinBars, WHILE_VISIBLE)
 
+        /** The room's threads, listed (the room menu's "Threads"). */
+        val threads = ThreadActions(viewModelScope, session.threads)
+
         val polls = pollActions(viewModelScope, session.polls)
 
         /** Message buttons (MSC4604): pressing them, and the presses on their way. */

@@ -137,6 +137,10 @@ data class Event(
     /** Reaction key → count, aggregated by gomuks. Keys may be `mxc://` URIs (custom emoji). */
     val reactions: Map<String, Int>? = null,
     @SerialName("last_edit_rowid") val lastEditRowId: Long? = null,
+    /** A thread's root: how many messages gomuks counts in the thread (0 for anything else). */
+    @SerialName("thread_count") val threadCount: Int = 0,
+    /** A thread's root: the rowid of its newest message, sent alongside it as a related event. */
+    @SerialName("thread_latest_rowid") val threadLatestRowId: Long = 0,
     @SerialName("unread_type") val unreadType: Int = 0,
     /** MSC4354: how long after [timestamp] this event stays sticky; null for ordinary events. */
     @SerialName("sticky_duration_ms") val stickyDurationMs: Long? = null,

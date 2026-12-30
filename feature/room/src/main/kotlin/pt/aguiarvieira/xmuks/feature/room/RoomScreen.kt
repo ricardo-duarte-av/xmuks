@@ -186,6 +186,7 @@ fun RoomRoute(
     val pins by viewModel.pins.pins.collectAsStateWithLifecycle()
     val pinnedItems by viewModel.pins.items.collectAsStateWithLifecycle()
     val pinBarShown by viewModel.pins.barShown.collectAsStateWithLifecycle()
+    val threads by viewModel.threads.state.collectAsStateWithLifecycle()
     val widgets by viewModel.widgets.collectAsStateWithLifecycle()
     val refusal by viewModel.refusal.value.collectAsStateWithLifecycle()
     val schedule by viewModel.scheduled.schedule.collectAsStateWithLifecycle()
@@ -300,6 +301,7 @@ fun RoomRoute(
                     pinBarShown,
                     viewModel.pins::closeBar,
                 ),
+            threads = ThreadsUi(threads, viewModel.threads::load, viewModel.threads::loadMore),
             widgets = widgets,
             onShowContext = viewModel::showContext,
             onLeaveContext = viewModel::leaveContext,
@@ -595,6 +597,8 @@ fun RoomScreen(
     /** Shown in a thread: the header says so. */
     inThread: Boolean = false,
     pins: PinsUi = PinsUi(),
+    /** The room's threads, listed from the menu (not in a thread). */
+    threads: ThreadsUi = ThreadsUi(),
     /** The room's widgets: the menu lists them, and one opens in place of the timeline. */
     widgets: List<RoomWidget> = emptyList(),
     /** What the room is bridged to: the composer and header say so. */
@@ -714,6 +718,7 @@ fun RoomScreen(
         NetworkLimitsSheet(features, composer.network) { limitsShown = false }
     }
     ScheduledSheetHost(overlays, composer.schedule)
+    ThreadsSheetHost(overlays, threads, resolver, onOpenThread)
     if (overlays.pinsShown) {
         PinnedSheet(pins, resolver, onShow = { eventId ->
             overlays.pinsShown = false
@@ -754,6 +759,7 @@ fun RoomScreen(
                     onNetworkLimits = composer.features?.let { { limitsShown = true } },
                     pinned = pins.menuCount(inThread),
                     onPins = { overlays.pinsShown = true },
+                    onThreads = overlays.threadsOpener(onOpenThread),
                     widgets = widgets.size,
                     onWidgets = widgetsState::showList,
                     account = account,
@@ -873,6 +879,8 @@ private fun HeaderCard(
     /** How many messages are pinned: the menu lists them when there are any. */
     pinned: Int = 0,
     onPins: () -> Unit = {},
+    /** The room's threads, listed; null in a thread. */
+    onThreads: (() -> Unit)? = null,
     /** How many widgets the room has: the menu's entry for them is greyed out without any. */
     widgets: Int = 0,
     onWidgets: () -> Unit = {},
@@ -962,6 +970,7 @@ private fun HeaderCard(
                             },
                         )
                     }
+                    ThreadsMenuItem(onThreads) { menu = false }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.widgets)) },
                         leadingIcon = { Icon(painterResource(R.drawable.ic_widgets), null) },
