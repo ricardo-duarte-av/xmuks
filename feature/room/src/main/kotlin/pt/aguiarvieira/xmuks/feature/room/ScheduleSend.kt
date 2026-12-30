@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
@@ -33,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -166,7 +168,7 @@ fun ScheduleDialog(
     var pickingTime by rememberSaveable { mutableStateOf(false) }
     val now = System.currentTimeMillis()
     val future = at > now + SchedulePresets.MIN_AHEAD_MS
-    val presets = remember(opened) { SchedulePresets.of(opened, zone) }
+    val presets = remember(opened) { SchedulePresets.of(opened) }
     val chosen = Instant.ofEpochMilli(at).atZone(zone)
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -175,21 +177,33 @@ fun ScheduleDialog(
         title = { Text(stringResource(if (reschedule) R.string.schedule_move_title else R.string.schedule_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Two short rows: three, then two.
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    maxItemsInEachRow = PRESETS_PER_ROW,
+                ) {
                     presets.forEach { preset ->
                         FilterChip(
                             selected = at == preset.at,
                             onClick = { at = preset.at },
-                            label = { Text(presetLabel(preset)) },
+                            label = { Text(presetLabel(preset), maxLines = 1, softWrap = false) },
                         )
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // The date, the time under it.
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     OutlinedButton(onClick = { pickingDate = true }) {
                         Icon(painterResource(R.drawable.ic_calendar), null, Modifier.size(18.dp))
                         Text(
                             chosen.format(DateTimeFormatter.ofPattern("EEE, d MMM")),
                             Modifier.padding(start = 8.dp),
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                     OutlinedButton(onClick = { pickingTime = true }) {
@@ -197,6 +211,8 @@ fun ScheduleDialog(
                         Text(
                             chosen.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)),
                             Modifier.padding(start = 8.dp),
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }
@@ -308,32 +324,29 @@ private fun TimePickDialog(
 }
 
 @Composable
-private fun presetLabel(preset: SchedulePresets.Preset): String {
-    val time = Instant.ofEpochMilli(preset.at).atZone(ZoneId.systemDefault()).toLocalTime()
-    val clock = time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
-    return when (preset.kind) {
-        SchedulePresets.Kind.InHour -> stringResource(R.string.schedule_in_hour)
-        SchedulePresets.Kind.InThreeHours -> stringResource(R.string.schedule_in_three_hours)
-        SchedulePresets.Kind.Tonight -> stringResource(R.string.schedule_tonight, clock)
-        SchedulePresets.Kind.TomorrowMorning -> stringResource(R.string.schedule_tomorrow, clock)
+private fun presetLabel(preset: SchedulePresets.Preset): String =
+    if (preset.minutes < SchedulePresets.HOUR_MINUTES) {
+        stringResource(R.string.schedule_in_minutes, preset.minutes)
+    } else {
+        stringResource(R.string.schedule_in_hours, preset.minutes / SchedulePresets.HOUR_MINUTES)
     }
-}
+
+private const val PRESETS_PER_ROW = 3
 
 /** The quick choices, and how far off a time is, in words. */
 internal object SchedulePresets {
     /** Closer than this and it might as well be sent now (and may be past by the time it's on the server). */
     const val MIN_AHEAD_MS = 30_000L
-    private const val LATER_HOURS = 3L
-    private const val TONIGHT_HOUR = 20
-    private const val MORNING_HOUR = 9
+    const val HOUR_MINUTES = 60
     private const val MINUTE_MS = 60_000L
-    private const val HOUR_MINUTES = 60L
     private const val DAY_MINUTES = 24 * HOUR_MINUTES
 
-    enum class Kind { InHour, InThreeHours, Tonight, TomorrowMorning }
+    /** In 5 and 30 minutes, then 1, 3 and 6 hours. */
+    @Suppress("MagicNumber")
+    private val MINUTES = listOf(5, 30, 60, 180, 360)
 
     data class Preset(
-        val kind: Kind,
+        val minutes: Int,
         val at: Long,
     )
 
@@ -341,28 +354,14 @@ internal object SchedulePresets {
     fun inHours(
         now: Long,
         hours: Long,
-    ): Long = (now / MINUTE_MS) * MINUTE_MS + hours * HOUR_MINUTES * MINUTE_MS
+    ): Long = inMinutes(now, hours * HOUR_MINUTES)
 
-    fun of(
+    private fun inMinutes(
         now: Long,
-        zone: ZoneId,
-    ): List<Preset> {
-        val here = Instant.ofEpochMilli(now).atZone(zone)
-        val tonight = here.toLocalDate().atTime(TONIGHT_HOUR, 0).atZone(zone)
-        val morning =
-            here
-                .toLocalDate()
-                .plusDays(1)
-                .atTime(MORNING_HOUR, 0)
-                .atZone(zone)
-        return listOfNotNull(
-            Preset(Kind.InHour, inHours(now, 1)),
-            Preset(Kind.InThreeHours, inHours(now, LATER_HOURS)),
-            // Only while there's an evening left to schedule into.
-            Preset(Kind.Tonight, tonight.toInstant().toEpochMilli()).takeIf { here.isBefore(tonight.minusHours(1)) },
-            Preset(Kind.TomorrowMorning, morning.toInstant().toEpochMilli()),
-        )
-    }
+        minutes: Long,
+    ): Long = (now / MINUTE_MS) * MINUTE_MS + minutes * MINUTE_MS
+
+    fun of(now: Long): List<Preset> = MINUTES.map { Preset(it, inMinutes(now, it.toLong())) }
 
     /** "2 d 3 h", "4 h 5 min", "12 min": how long until it goes. */
     fun untilLabel(ms: Long): String {
