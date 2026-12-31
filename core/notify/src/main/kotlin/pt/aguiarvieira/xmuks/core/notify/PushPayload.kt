@@ -44,11 +44,43 @@ data class PushMessage(
     val reply: Boolean = false,
     /** The push rules asked for a sound. */
     val sound: Boolean = false,
-    /** A call notification (MSC4075), from xmuks' gomuks fork: ring, or say a call started. */
+    /**
+     * A call (MSC4075 notification), from gomuks since 2026-12-30: it started (ringing, in a DM)
+     * or it ended. Its text is always "Started a call": audio and video aren't told apart.
+     */
+    val call: PushCall? = null,
+    /** The fork's call details from before [call] (gomuks until 2026-12-31): still read, for now. */
     val rtc: PushRtc? = null,
 )
 
-/** Call details of an `org.matrix.msc4075.rtc.notification` push. */
+/** A call push's details, as upstream gomuks sends them. */
+@Serializable
+data class PushCall(
+    /** When it stops ringing (the sender's clock); 0 for a call that ended. */
+    @SerialName("expires_at") val expiresAt: Long = 0,
+    /** The call ended or was declined: stop ringing, show nothing. */
+    val ended: Boolean = false,
+    /** It rings (a DM's call); otherwise it only says a call started. */
+    val rings: Boolean = false,
+)
+
+/** It rings (full screen, ringtone) instead of showing as a message: as gomuks' `shouldRing`. */
+val PushMessage.rings: Boolean
+    get() = call?.let { sound && it.rings && !it.ended } ?: (rtc?.ring == true)
+
+/** The room's call ended: nothing to show, and its ring (if ringing) stops. */
+val PushMessage.callEnded: Boolean
+    get() = call?.ended == true
+
+/** It's about a call, started or ended. */
+val PushMessage.isCall: Boolean
+    get() = call != null || rtc != null
+
+/** When a ring ends, if the push says. */
+val PushMessage.ringsUntil: Long?
+    get() = call?.expiresAt?.takeIf { it > 0 } ?: rtc?.expiresAt
+
+/** The fork's call details of an `org.matrix.msc4075.rtc.notification` push, before [PushCall]. */
 @Serializable
 data class PushRtc(
     /** `ring` (ring the phone) or `notification` (just say a call started). */

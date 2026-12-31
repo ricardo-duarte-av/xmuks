@@ -19,6 +19,10 @@ import pt.aguiarvieira.xmuks.core.data.push.personalised
 import pt.aguiarvieira.xmuks.core.notify.PushCodec
 import pt.aguiarvieira.xmuks.core.notify.PushMessage
 import pt.aguiarvieira.xmuks.core.notify.PushPayload
+import pt.aguiarvieira.xmuks.core.notify.callEnded
+import pt.aguiarvieira.xmuks.core.notify.isCall
+import pt.aguiarvieira.xmuks.core.notify.rings
+import pt.aguiarvieira.xmuks.core.notify.ringsUntil
 import pt.aguiarvieira.xmuks.core.protocol.rtc.RtcSignals
 import java.io.File
 import java.time.LocalDateTime
@@ -64,8 +68,11 @@ class XmuksMessagingService : FirebaseMessagingService() {
                         room = { graph.roomListRepository.room(it).first() },
                         mediaUrl = graph.mediaUrls::full,
                     )
-                // A ring rings (full screen, ringtone) instead of showing as a message.
-                val (rings, messages) = opened.messages.partition { it.rtc?.ring == true }
+                // A call that ended stops its ring and shows nothing; a ring rings (full screen,
+                // ringtone) instead of showing as a message.
+                val (ended, live) = opened.messages.partition { it.callEnded }
+                ended.forEach { calls.incoming(graph).ended(it.roomId) }
+                val (rings, messages) = live.partition { it.rings }
                 rings.forEach { calls.incoming(graph).ring(it.toIncomingCall()) }
                 val payload = opened.copy(messages = messages)
                 // A room is on screen only in the account shown.
@@ -75,7 +82,8 @@ class XmuksMessagingService : FirebaseMessagingService() {
                 // Nothing else: the push is the whole message. Opening the room (or the app) catches
                 // it up then, so a push costs only decrypting and showing it.
                 val shown = notifiers.of(graph).show(payload, onScreen)
-                describe(graph.id, opened, rings.size, shown) + if (muted) " muted" else ""
+                describe(graph.id, opened.copy(messages = messages), rings.size, ended.size, shown) +
+                    if (muted) " muted" else ""
             }
         // What pushes cost and what they bring (the battery investigation): one line each, in
         // logcat and in a file adb can read (Android/data/…/files), since logcat forgets in an hour.
@@ -100,9 +108,10 @@ class XmuksMessagingService : FirebaseMessagingService() {
         account: String,
         push: PushPayload,
         rings: Int,
+        ended: Int,
         shown: Int,
     ): String {
-        val messages = push.messages.filter { it.rtc?.ring != true }
+        val messages = push.messages
         val rooms =
             messages
                 .groupingBy { it.roomId }
@@ -112,14 +121,14 @@ class XmuksMessagingService : FirebaseMessagingService() {
         val flags =
             messages.joinToString("") {
                 when {
-                    it.rtc != null -> "c"
+                    it.isCall -> "c"
                     it.mention -> "m"
                     it.sound -> "s"
                     it.image != null -> "i"
                     else -> "-"
                 }
             }
-        return "account=$account messages=${messages.size} shown=$shown rings=$rings " +
+        return "account=$account messages=${messages.size} shown=$shown rings=$rings ended=$ended " +
             "dismiss=${push.dismiss.size} invites=${push.invites.size} flags=$flags rooms=$rooms"
     }
 
@@ -142,9 +151,10 @@ class XmuksMessagingService : FirebaseMessagingService() {
             callerName = if (isDm) roomName else sender.name,
             roomName = roomName,
             isDirect = isDm,
+            // gomuks' pushes no longer say: the stream tells once the call is open.
             video = rtc?.video == true,
             // Without a lifetime, a ring lasts as long as Element Call rings.
-            expiresAt = rtc?.expiresAt ?: (timestamp + RtcSignals.RING_LIFETIME_MS),
+            expiresAt = ringsUntil ?: (timestamp + RtcSignals.RING_LIFETIME_MS),
         )
 
     private companion object {

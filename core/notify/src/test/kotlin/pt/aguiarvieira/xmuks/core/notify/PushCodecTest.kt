@@ -1,6 +1,7 @@
 package pt.aguiarvieira.xmuks.core.notify
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -97,6 +98,50 @@ class PushCodecTest {
         val message = PushCodec.open(seal(sample), key)!!.messages.single()
         assertEquals(message.sender, message.author)
         assertEquals("Alice", message.authorName)
+    }
+
+    private fun withCall(call: String): PushMessage = PushCodec.open(seal(sample.replace("\"text\": \"hi\",", "$call \"text\": \"hi\",")), key)!!.messages.single()
+
+    @Test
+    fun `a DM's call rings until it expires`() {
+        val message = withCall("\"call\": {\"expires_at\": 1790683163314, \"rings\": true},")
+        assertTrue(message.rings)
+        assertTrue(message.isCall)
+        assertFalse(message.callEnded)
+        assertEquals(1790683163314L, message.ringsUntil)
+    }
+
+    @Test
+    fun `a group call or one the push rules keep quiet doesn't ring`() {
+        val group = withCall("\"call\": {\"expires_at\": 1790683163314},")
+        assertFalse(group.rings)
+        assertTrue(group.isCall)
+        val quiet =
+            withCall("\"call\": {\"expires_at\": 1790683163314, \"rings\": true},").copy(sound = false)
+        assertFalse(quiet.rings)
+    }
+
+    @Test
+    fun `an ended call doesn't ring`() {
+        val message = withCall("\"call\": {\"ended\": true, \"rings\": true},")
+        assertTrue(message.callEnded)
+        assertFalse(message.rings)
+        assertNull(message.ringsUntil)
+    }
+
+    @Test
+    fun `the fork's older rtc still rings`() {
+        val message = withCall("\"rtc\": {\"type\": \"ring\", \"intent\": \"video\", \"expires_at\": 5},")
+        assertTrue(message.rings)
+        assertFalse(message.callEnded)
+        assertEquals(5L, message.ringsUntil)
+        assertFalse(
+            PushCodec
+                .open(seal(sample), key)!!
+                .messages
+                .single()
+                .isCall
+        )
     }
 
     @Test

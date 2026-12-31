@@ -102,6 +102,11 @@ class IncomingCalls(
         }
     }
 
+    /** [roomId]'s call ended or was declined (a push says so): its ring, if ringing, stops. */
+    fun ended(roomId: String) {
+        mutableRinging.value?.takeIf { it.roomId == roomId }?.let { stop(it.eventId) }
+    }
+
     private fun stop(eventId: String) {
         if (mutableRinging.value?.eventId != eventId) return
         mutableRinging.value = null
