@@ -349,6 +349,33 @@ class TimelineStoreTest {
         }
 
     @Test
+    fun `a reply from gomuks stays where it came, until the timeline is fetched afresh`() =
+        runBlocking {
+            store.streamChanged(true)
+            store.open("!a")
+            val reply =
+                Event(rowId = -5, roomId = "!a", eventId = "\$gomuks-internal-x", sender = "@gomuks", type = "m.room.message")
+            store.addLocalEcho(reply)
+            store.onFrame(live("!a", 121))
+            store.onFrame(live("!a", 122))
+            val tail =
+                store
+                    .observe("!a")
+                    .value.events
+                    .takeLast(4)
+                    .map { it.eventId }
+            assertEquals(listOf("\$e120", "\$gomuks-internal-x", "\$e121", "\$e122"), tail)
+            store.onFrame(sync("!a" to SyncRoom(reset = true)))
+            store.open("!a")
+            assertFalse(
+                store
+                    .observe("!a")
+                    .value.events
+                    .any { it.sender == "@gomuks" }
+            )
+        }
+
+    @Test
     fun `typing follows gomuks' list, and goes with the stream`() =
         runBlocking {
             fun typing(vararg users: String) = GomuksFrame("typing", -1, GomuksEvent.Typing("!a", users.toList()))

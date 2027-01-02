@@ -184,7 +184,10 @@ class RoomViewModel
          */
         val newestEvent: StateFlow<String?> =
             combine(timeline, rooms.ownProfile()) { snapshot, me ->
-                snapshot.events.lastOrNull { it.eventId.startsWith("$") && it.sender != me?.userId }?.eventId
+                snapshot.events
+                    .lastOrNull {
+                        it.eventId.startsWith("$") && it.sender != me?.userId && it.sender != BotCommand.GOMUKS
+                    }?.eventId
             }.stateIn(viewModelScope, WHILE_VISIBLE, null)
 
         val loadingOlder: StateFlow<Boolean> =

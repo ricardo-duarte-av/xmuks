@@ -12,6 +12,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import pt.aguiarvieira.xmuks.core.account.AccountScoped
+import pt.aguiarvieira.xmuks.core.data.commands.BotCommand
 import pt.aguiarvieira.xmuks.core.protocol.Event
 import pt.aguiarvieira.xmuks.core.protocol.GomuksEvent
 import pt.aguiarvieira.xmuks.core.protocol.GomuksFrame
@@ -89,6 +90,13 @@ class TimelineStore(
          * in any page gomuks would serve until then.
          */
         val echoes = LinkedHashMap<Long, Event>()
+
+        /**
+         * gomuks' own replies to commands (`@gomuks`, never in the timeline), each after the
+         * timeline row that was newest when it came. Gone with the rows they follow: a fresh newest
+         * page doesn't have them, as in gomuks web.
+         */
+        val notices = mutableListOf<Notice>()
         var hasMoreBefore = true
         var loaded = false
         var loadingOlder = false
@@ -117,6 +125,7 @@ class TimelineStore(
         /** Drops the room's contents; returns its ID if someone is looking at it (so it reloads now). */
         fun invalidate(): String? {
             rows.clear()
+            notices.clear()
             events.clear()
             receipts.clear()
             arrivedMeanwhile.clear()
@@ -172,14 +181,30 @@ class TimelineStore(
             }
         }
 
+        /** A reply from gomuks, placed after what's newest now. */
+        fun addNotice(event: Event) {
+            notices += Notice(after = if (rows.isEmpty()) Long.MIN_VALUE else rows.lastKey(), event = event)
+        }
+
         fun publish() {
-            val timeline = rows.values.mapNotNull(events::get)
+            val timeline = ArrayList<Event>(rows.size + notices.size)
+            val placed = notices.sortedBy { it.after }
+            var next = 0
+            rows.forEach { (timelineRowId, rowId) ->
+                while (next < placed.size && placed[next].after < timelineRowId) timeline += placed[next++].event
+                events[rowId]?.let(timeline::add)
+            }
+            while (next < placed.size) timeline += placed[next++].event
             val inTimeline = rows.values.toHashSet()
             val waiting = echoes.values.filter { it.rowId !in inTimeline }
             state.value =
                 state.value.copy(
                     events = timeline + waiting,
-                    eventsByRowId = HashMap(events).apply { waiting.forEach { put(it.rowId, it) } },
+                    eventsByRowId =
+                        HashMap(events).apply {
+                            waiting.forEach { put(it.rowId, it) }
+                            notices.forEach { put(it.event.rowId, it.event) }
+                        },
                     receiptsByEventId = receipts.values.groupBy { it.eventId },
                     hasMoreBefore = hasMoreBefore,
                     loaded = loaded,
@@ -188,6 +213,12 @@ class TimelineStore(
                 )
         }
     }
+
+    /** A gomuks reply and the timeline rowid it follows ([Long.MIN_VALUE]: before everything). */
+    private class Notice(
+        val after: Long,
+        val event: Event,
+    )
 
     private val mutex = Mutex()
 
@@ -315,7 +346,12 @@ class TimelineStore(
     suspend fun addLocalEcho(event: Event) {
         mutex.withLock {
             val room = room(event.roomId)
-            room.echoes[event.rowId] = event
+            // A command's reply from gomuks: no real row will ever come for it.
+            if (event.sender == BotCommand.GOMUKS && event.timelineRowId == 0L) {
+                room.addNotice(event)
+            } else {
+                room.echoes[event.rowId] = event
+            }
             room.publish()
         }
     }
@@ -392,6 +428,7 @@ class TimelineStore(
         val joins = room.loaded && oldest != null && room.rows.isNotEmpty() && oldest <= room.rows.lastKey()
         if (!joins) {
             room.rows.clear()
+            room.notices.clear()
             room.events.clear()
             room.receipts.clear()
             room.hasMoreBefore = page.hasMore
@@ -454,6 +491,7 @@ class TimelineStore(
         rooms.forEach { (id, room) ->
             if (id != keep && room.state.subscriptionCount.value == 0 && room.rows.size > keepWhenClosed) {
                 while (room.rows.size > keepWhenClosed) room.rows.pollFirstEntry()
+                room.notices.removeAll { it.after < room.rows.firstKey() }
                 // Free the events too; a reply target that falls out is fetched again when needed.
                 val kept = room.rows.values.toHashSet()
                 room.events.keys.retainAll(kept)
